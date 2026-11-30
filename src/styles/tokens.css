@@ -1,0 +1,116 @@
+/* Modern macOS Design Tokens & Material Surfaces for Moes CBT */
+:root {
+  --color-bg: #f5f5f7;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #eceef2;
+  --color-sidebar: #eef0f4;
+  --color-border: #d8dce3;
+  --color-border-input: #7c8490;
+  --color-text: #1d1d1f;
+  --color-text-muted: #575d66;
+  --color-accent: #0066cc;
+  --color-accent-hover: #0052a3;
+  --color-accent-soft: #e8f2fc;
+  --color-on-accent: #ffffff;
+  --color-danger: #c92a2a;
+  --color-danger-soft: #fdecec;
+  --color-success: #16794c;
+  --color-success-soft: #e7f7ef;
+  --color-warning: #9a5b00;
+  --color-warning-soft: #fef5e4;
+  --color-on-status: #ffffff;
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", Inter, system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
+  --radius-pill: 999px;
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 12px rgba(0, 0, 0, 0.04);
+  --shadow-window: 0 1px 2px rgba(0, 0, 0, 0.05), 0 12px 32px rgba(0, 0, 0, 0.08);
+  --shadow-pop: 0 4px 16px rgba(0, 0, 0, 0.08), 0 20px 48px rgba(0, 0, 0, 0.14);
+
+  --motion-fast: 120ms;
+  --motion-base: 220ms;
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --layout-max-width: 1280px;
+  --layout-sidebar-width: 248px;
+  --layout-toolbar-height: 52px;
+  --layout-inspector-width: 288px;
+}
+
+body {
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.mac-vibrancy {
+  background-color: color-mix(in srgb, var(--color-sidebar) 84%, transparent);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+}
+
+.mac-toolbar {
+  height: var(--layout-toolbar-height);
+  background-color: color-mix(in srgb, var(--color-surface) 82%, transparent);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.mac-window {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card), inset 0 1px 0 color-mix(in srgb, var(--color-surface) 90%, transparent);
+}
+
+.mac-sheet {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-pop);
+}
+
+.mac-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  body {
+    background-color: var(--color-surface) !important;
+    color: var(--color-text) !important;
+  }
+
+  .mac-vibrancy,
+  .mac-toolbar,
+  .mac-window,
+  .mac-sheet {
+    background-color: var(--color-surface) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    box-shadow: none !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+}
