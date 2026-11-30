@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { FileSpreadsheet, RotateCcw, Search } from "lucide-react";
+import { FileSpreadsheet, RotateCcw, Search, Unlock } from "lucide-react";
 import { useApp } from "../../context/AppContext";
 import { cbtService } from "../../services/cbtService";
 import type { AttemptStatus, Exam, ExamAttempt, Question } from "../../types/cbt";
@@ -36,6 +36,9 @@ export function ScoresPage() {
   const [manualScores, setManualScores] = useState<Record<string, number>>({});
   const [savingGrade, setSavingGrade] = useState(false);
   const [resetTarget, setResetTarget] = useState<ExamAttempt | null>(null);
+  const [reopenTarget, setReopenTarget] = useState<ExamAttempt | null>(null);
+  const [reopenExtraMinutes, setReopenExtraMinutes] = useState("15");
+  const [reopening, setReopening] = useState(false);
 
   useEffect(() => {
     void cbtService.listExams().then(setExams);
@@ -90,6 +93,24 @@ export function ScoresPage() {
     await loadAttempts();
   };
 
+  const handleReopenAttempt = async () => {
+    if (!reopenTarget) return;
+    setReopening(true);
+    try {
+      await cbtService.reopenAttempt(reopenTarget.id, Number(reopenExtraMinutes) || 0);
+      setReopenTarget(null);
+      showToast("Sesi siswa dibuka kembali dan dapat melanjutkan ujian.", "success");
+      await loadAttempts();
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : "Gagal membuka kembali sesi siswa.",
+        "danger"
+      );
+    } finally {
+      setReopening(false);
+    }
+  };
+
   const columns: Column<ExamAttempt>[] = [
     {
       key: "student",
@@ -135,6 +156,19 @@ export function ScoresPage() {
           <Button size="sm" variant="secondary" onClick={() => void openGrading(a)}>
             Detail / Koreksi
           </Button>
+          {a.status !== "in_progress" && (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                setReopenExtraMinutes("15");
+                setReopenTarget(a);
+              }}
+              icon={<Unlock className="w-3.5 h-3.5 text-accent" />}
+            >
+              Buka Kunci
+            </Button>
+          )}
           {isAdmin && (
             <Button
               size="sm"
@@ -271,6 +305,51 @@ export function ScoresPage() {
               </div>
             );
           })}
+        </div>
+      </Modal>
+
+      <Modal
+        open={Boolean(reopenTarget)}
+        onClose={() => !reopening && setReopenTarget(null)}
+        title="Buka Kunci & Lanjutkan Ujian"
+        subtitle={
+          reopenTarget
+            ? `${reopenTarget.student?.full_name ?? "Siswa"} • ${reopenTarget.exam?.title ?? "Ujian"}`
+            : undefined
+        }
+        size="sm"
+        locked={reopening}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setReopenTarget(null)} disabled={reopening}>
+              Batal
+            </Button>
+            <Button loading={reopening} onClick={() => void handleReopenAttempt()}>
+              Buka Kunci Sesi
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3.5">
+          <p className="text-xs text-text-muted leading-relaxed">
+            Status saat ini:{" "}
+            <strong className="text-text">
+              {reopenTarget?.status === "disqualified" ? "Diskualifikasi" : "Selesai"}
+            </strong>
+            . Membuka kunci akan mereset hitungan pelanggaran menjadi 0 dan mengizinkan siswa melanjutkan dari jawaban tersimpan.
+          </p>
+          <Select
+            label="Tambahan Waktu"
+            value={reopenExtraMinutes}
+            onChange={(e) => setReopenExtraMinutes(e.target.value)}
+            options={[
+              { value: "0", label: "0 menit (gunakan sisa waktu awal)" },
+              { value: "5", label: "+5 menit" },
+              { value: "10", label: "+10 menit" },
+              { value: "15", label: "+15 menit" },
+              { value: "30", label: "+30 menit" },
+            ]}
+          />
         </div>
       </Modal>
 

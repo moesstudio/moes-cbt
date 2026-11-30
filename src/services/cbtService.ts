@@ -167,6 +167,7 @@ export interface CbtDataService {
   // Exams & Questions
   listExams(): Promise<Exam[]>;
   upsertExam(input: UpsertExamInput, actorId: string): Promise<Exam>;
+  duplicateExam(examId: string): Promise<Exam>;
   deleteExam(examId: string): Promise<void>;
   listQuestions(examId: string): Promise<Question[]>;
   upsertQuestion(input: UpsertQuestionInput): Promise<Question>;
@@ -175,6 +176,10 @@ export interface CbtDataService {
   // Scores, Grading, Analysis, Violations
   listAttempts(params: AttemptQueryParams): Promise<PaginatedResult<ExamAttempt>>;
   deleteAttempt(attemptId: string): Promise<void>;
+  reopenAttempt(
+    attemptId: string,
+    extraMinutes?: number
+  ): Promise<{ id: string; status: "in_progress"; started_at: string; extra_minutes: number }>;
   gradeEssayScores(
     attemptId: string,
     manualScores: Record<string, number>
@@ -1344,6 +1349,42 @@ export const demoDataService: CbtDataService = {
     return created;
   },
 
+  async duplicateExam(examId) {
+    const db = loadDemoDb();
+    const src = db.exams.find((e) => e.id === examId);
+    if (!src) throw new Error("Paket ujian sumber tidak ditemukan.");
+
+    const now = new Date().toISOString();
+    const token = Math.random().toString(36).slice(2, 8).toUpperCase().padEnd(6, "X");
+    const clonedExam: Exam = {
+      ...src,
+      id: uid("exam"),
+      title: `${src.title} (Salinan)`,
+      token,
+      status: "draft",
+      start_at: null,
+      end_at: null,
+      created_at: now,
+    };
+    db.exams.push(clonedExam);
+
+    const srcQuestions = db.questions
+      .filter((q) => q.exam_id === examId)
+      .sort((a, b) => a.order_index - b.order_index || a.created_at.localeCompare(b.created_at));
+
+    for (const q of srcQuestions) {
+      db.questions.push({
+        ...q,
+        id: uid("q"),
+        exam_id: clonedExam.id,
+        created_at: now,
+      });
+    }
+
+    saveDemoDb(db);
+    return { ...clonedExam, question_count: srcQuestions.length };
+  },
+
   async deleteExam(examId) {
     const db = loadDemoDb();
     db.exams = db.exams.filter((e) => e.id !== examId);
@@ -1448,6 +1489,49 @@ export const demoDataService: CbtDataService = {
     db.attempts = db.attempts.filter((a) => a.id !== attemptId);
     db.violations = db.violations.filter((v) => v.attempt_id !== attemptId);
     saveDemoDb(db);
+  },
+
+  async reopenAttempt(attemptId, extraMinutes = 0) {
+    const db = loadDemoDb();
+    const attempt = db.attempts.find((a) => a.id === attemptId);
+    if (!attempt) throw new Error("Data pengerjaan ujian tidak ditemukan.");
+    const exam = db.exams.find((e) => e.id === attempt.exam_id);
+    if (!exam) throw new Error("Paket ujian tidak ditemukan.");
+
+    const extra = Math.max(0, Math.min(180, Math.round(extraMinutes || 0)));
+    const nowMs = Date.now();
+    let newStartedAt = attempt.started_at;
+    if (extra > 0 && exam.duration_minutes > 0) {
+      const shiftedStart = new Date(attempt.started_at).getTime() + extra * 60_000;
+      const minStartForRemaining = nowMs - Math.max(0, exam.duration_minutes - extra) * 60_000;
+      newStartedAt = new Date(Math.min(nowMs, Math.max(shiftedStart, minStartForRemaining))).toISOString();
+    }
+
+    attempt.status = "in_progress";
+    attempt.submitted_at = null;
+    attempt.violation_count = 0;
+    attempt.started_at = newStartedAt;
+
+    db.violations.unshift({
+      id: uid("vio"),
+      attempt_id: attempt.id,
+      exam_id: attempt.exam_id,
+      student_id: attempt.student_id,
+      violation_type: "PROCTOR_REOPEN",
+      details:
+        extra > 0
+          ? `Sesi dibuka kembali oleh Staf (+${extra} menit)`
+          : "Sesi dibuka kembali oleh Staf",
+      created_at: new Date().toISOString(),
+    });
+
+    saveDemoDb(db);
+    return {
+      id: attempt.id,
+      status: "in_progress",
+      started_at: newStartedAt,
+      extra_minutes: extra,
+    };
   },
 
   async gradeEssayScores(attemptId, manualScores) {

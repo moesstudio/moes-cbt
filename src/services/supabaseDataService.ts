@@ -394,6 +394,13 @@ export function createSupabaseDataService(
       return unwrap(data as Exam | null, error, "Gagal membuat ujian.");
     },
 
+    async duplicateExam(examId) {
+      const { data, error } = await supabase.rpc("admin_duplicate_exam", {
+        p_exam_id: examId,
+      });
+      return unwrap(data as Exam | null, error, "Gagal menduplikasi paket ujian.");
+    },
+
     async deleteExam(examId) {
       const { error } = await supabase.from("exams").delete().eq("id", examId);
       if (error) throw new Error(error.message);
@@ -502,6 +509,23 @@ export function createSupabaseDataService(
     async deleteAttempt(attemptId) {
       const { error } = await supabase.from("exam_attempts").delete().eq("id", attemptId);
       if (error) throw new Error(error.message);
+    },
+
+    async reopenAttempt(attemptId, extraMinutes = 0) {
+      const { data, error } = await supabase.rpc("staff_reopen_attempt", {
+        p_attempt_id: attemptId,
+        p_extra_minutes: extraMinutes,
+      });
+      return unwrap(
+        data as {
+          id: string;
+          status: "in_progress";
+          started_at: string;
+          extra_minutes: number;
+        } | null,
+        error,
+        "Gagal membuka kembali sesi ujian siswa."
+      );
     },
 
     async gradeEssayScores(attemptId, manualScores) {

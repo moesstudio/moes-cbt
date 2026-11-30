@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { BookOpen, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { BookOpen, Copy, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useApp } from "../../context/AppContext";
 import { cbtService } from "../../services/cbtService";
 import type { Exam, ExamStatus } from "../../types/cbt";
@@ -35,6 +35,7 @@ export function ExamsPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Exam | null>(null);
   const [saving, setSaving] = useState(false);
+  const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Exam | null>(null);
 
   const [title, setTitle] = useState("");
@@ -142,6 +143,19 @@ export function ExamsPage() {
     }
   };
 
+  const handleDuplicate = async (ex: Exam) => {
+    setDuplicatingId(ex.id);
+    try {
+      await cbtService.duplicateExam(ex.id);
+      showToast("Paket ujian berhasil diduplikasi sebagai Draft beserta seluruh soalnya.", "success");
+      await loadExams();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Gagal menduplikasi paket ujian.", "danger");
+    } finally {
+      setDuplicatingId(null);
+    }
+  };
+
   const handleDelete = async () => {
     if (!deleteTarget) return;
     await cbtService.deleteExam(deleteTarget.id);
@@ -215,6 +229,16 @@ export function ExamsPage() {
           </Button>
           <Button size="sm" variant="ghost" onClick={() => openEdit(ex)}>
             Ubah
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-label={`Duplikat ${ex.title}`}
+            loading={duplicatingId === ex.id}
+            onClick={() => void handleDuplicate(ex)}
+            icon={<Copy className="w-3.5 h-3.5" />}
+          >
+            Duplikat
           </Button>
           <Button
             size="sm"

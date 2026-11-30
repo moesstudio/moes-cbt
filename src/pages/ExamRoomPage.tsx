@@ -7,8 +7,11 @@ import {
   ChevronRight,
   Flag,
   LayoutGrid,
+  RefreshCw,
   Send,
   ShieldAlert,
+  Wifi,
+  WifiOff,
 } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import { cbtService } from "../services/cbtService";
@@ -44,7 +47,12 @@ export function ExamRoomPage() {
   const [flagged, setFlagged] = useState<Record<string, boolean>>({});
   const [currentIndex, setCurrentIndex] = useState(0);
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
-  const [syncStatus, setSyncStatus] = useState<"saved" | "saving" | "offline">("saved");
+  const [isOnline, setIsOnline] = useState(
+    typeof navigator !== "undefined" ? navigator.onLine : true
+  );
+  const [syncStatus, setSyncStatus] = useState<"saved" | "saving" | "offline">(
+    typeof navigator !== "undefined" && !navigator.onLine ? "offline" : "saved"
+  );
   const [inspectorOpenMobile, setInspectorOpenMobile] = useState(false);
 
   const [isFullscreen, setIsFullscreen] = useState(
@@ -166,30 +174,42 @@ export function ExamRoomPage() {
   }, [examId, studentSession, browserCheck.allowed, location.state, navigate, setStudentSession, showToast]);
 
   // Sync answers helper
-  const syncAnswersToServer = useCallback(async () => {
-    if (
-      !dirtyRef.current ||
-      !attemptIdRef.current ||
-      !studentSession ||
-      submittedRef.current
-    ) {
-      return;
-    }
-    dirtyRef.current = false;
-    setSyncStatus("saving");
-    try {
-      await cbtService.saveStudentAnswer(
-        attemptIdRef.current,
-        studentSession.id,
-        studentSession.session_token,
-        answersRef.current
-      );
-      setSyncStatus("saved");
-    } catch {
-      dirtyRef.current = true;
-      setSyncStatus("offline");
-    }
-  }, [studentSession]);
+  const syncAnswersToServer = useCallback(
+    async (options?: { force?: boolean; notifyOnRestore?: boolean }) => {
+      if (!attemptIdRef.current || !studentSession || submittedRef.current) {
+        return;
+      }
+      if (!options?.force && !dirtyRef.current) {
+        return;
+      }
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        dirtyRef.current = true;
+        setIsOnline(false);
+        setSyncStatus("offline");
+        return;
+      }
+
+      dirtyRef.current = false;
+      setSyncStatus("saving");
+      try {
+        await cbtService.saveStudentAnswer(
+          attemptIdRef.current,
+          studentSession.id,
+          studentSession.session_token,
+          answersRef.current
+        );
+        setIsOnline(true);
+        setSyncStatus("saved");
+        if (options?.notifyOnRestore) {
+          showToast("Koneksi pulih — jawaban tersinkronkan ke server.", "success");
+        }
+      } catch {
+        dirtyRef.current = true;
+        setSyncStatus("offline");
+      }
+    },
+    [studentSession, showToast]
+  );
 
   // Final submit handler
   const handleSubmitExam = useCallback(
@@ -259,12 +279,24 @@ export function ExamRoomPage() {
     const flush = () => {
       void syncAnswersToServer();
     };
+    const onOffline = () => {
+      setIsOnline(false);
+      setSyncStatus("offline");
+    };
+    const onOnline = () => {
+      setIsOnline(true);
+      void syncAnswersToServer({ force: true, notifyOnRestore: true });
+    };
     window.addEventListener("pagehide", flush);
     window.addEventListener("beforeunload", flush);
+    window.addEventListener("offline", onOffline);
+    window.addEventListener("online", onOnline);
     return () => {
       clearInterval(interval);
       window.removeEventListener("pagehide", flush);
       window.removeEventListener("beforeunload", flush);
+      window.removeEventListener("offline", onOffline);
+      window.removeEventListener("online", onOnline);
     };
   }, [loading, error, result, syncAnswersToServer]);
 
@@ -403,6 +435,9 @@ export function ExamRoomPage() {
       } catch {
         // ignore
       }
+    }
+    if (!isOnline) {
+      setSyncStatus("offline");
     }
   };
 
@@ -586,19 +621,30 @@ export function ExamRoomPage() {
             <span className="truncate">{studentSession?.full_name}</span>
             <span>•</span>
             <span
-              className={
-                syncStatus === "offline"
+              className={`inline-flex items-center gap-1 ${
+                !isOnline || syncStatus === "offline"
                   ? "text-warning font-semibold"
                   : syncStatus === "saving"
                     ? "text-accent"
                     : "text-success"
-              }
+              }`}
             >
-              {syncStatus === "saving"
-                ? "Menyimpan..."
-                : syncStatus === "offline"
-                  ? "Tersimpan Lokal (Offline)"
-                  : "Tersimpan"}
+              {!isOnline || syncStatus === "offline" ? (
+                <>
+                  <WifiOff className="w-3 h-3" aria-hidden="true" />
+                  <span>Tersimpan Lokal (Offline)</span>
+                </>
+              ) : syncStatus === "saving" ? (
+                <>
+                  <RefreshCw className="w-3 h-3 animate-spin" aria-hidden="true" />
+                  <span>Menyimpan...</span>
+                </>
+              ) : (
+                <>
+                  <Wifi className="w-3 h-3" aria-hidden="true" />
+                  <span>Tersimpan</span>
+                </>
+              )}
             </span>
           </div>
         </div>
@@ -624,6 +670,28 @@ export function ExamRoomPage() {
           </Button>
         </div>
       </header>
+
+      {(!isOnline || syncStatus === "offline") && (
+        <div
+          role="status"
+          className="bg-warning-soft border-b border-warning/30 px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-warning"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <WifiOff className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>
+              Koneksi terputus — Anda tetap bisa melanjutkan ujian. Jawaban tersimpan aman di perangkat dan akan terkirim otomatis saat sinyal kembali.
+            </span>
+          </div>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => void syncAnswersToServer({ force: true, notifyOnRestore: true })}
+            icon={<RefreshCw className="w-3.5 h-3.5" />}
+          >
+            Sinkronkan
+          </Button>
+        </div>
+      )}
 
       {/* Main Content + Inspector */}
       <div className="flex-1 max-w-[1280px] w-full mx-auto p-4 sm:p-6 flex flex-col lg:flex-row gap-6 items-start">

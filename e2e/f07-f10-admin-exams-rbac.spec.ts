@@ -109,4 +109,34 @@ test.describe("F07-F10 Admin Exams, Grading, Analysis, Reports & Operator RBAC",
 
     assertNoErrors();
   });
+
+  test("Admin duplicates exam and Staff reopens locked student attempt", async ({ page }) => {
+    const assertNoErrors = attachErrorGuards(page);
+
+    await loginAsStaff(page, "admin@moescbt.local", "admin123");
+
+    // Duplicate first exam
+    await page.getByRole("button", { name: "Ujian & Soal" }).click();
+    const firstDuplicateBtn = page.getByRole("button", { name: /^Duplikat /i }).first();
+    await expect(firstDuplicateBtn).toBeVisible();
+    await firstDuplicateBtn.click();
+    await expect(page.getByText(/\(Salinan\)/i).first()).toBeVisible();
+
+    // Reopen a completed attempt on Nilai Ujian
+    await page.getByRole("button", { name: "Nilai Ujian" }).click();
+    const attemptRow = page.locator("tr", { hasText: "Aisyah Putri Rahma" });
+    await expect(attemptRow).toBeVisible();
+    await attemptRow.getByRole("button", { name: "Buka Kunci" }).click();
+
+    await expect(
+      page.getByRole("heading", { name: "Buka Kunci & Lanjutkan Ujian" })
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Buka Kunci Sesi" }).click();
+    await expect(
+      page.getByText("Sesi siswa dibuka kembali dan dapat melanjutkan ujian.")
+    ).toBeVisible();
+    await expect(attemptRow.getByText("Berjalan", { exact: true })).toBeVisible();
+
+    assertNoErrors();
+  });
 });
