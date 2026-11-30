@@ -9,6 +9,7 @@ create extension if not exists pgcrypto with schema extensions;
 create or replace function public.set_updated_at()
 returns trigger
 language plpgsql
+set search_path = public
 as $$
 begin
   new.updated_at = now();
@@ -273,32 +274,55 @@ alter table public.exams enable row level security;
 alter table public.questions enable row level security;
 alter table public.exam_attempts enable row level security;
 alter table public.violations enable row level security;
+revoke all on table public.app_secrets from public, anon, authenticated;
 
 -- app_secrets: locked down completely
 drop policy if exists "Deny all app_secrets" on public.app_secrets;
 create policy "Deny all app_secrets" on public.app_secrets
   for all using (false) with check (false);
 
--- staff_profiles: staff can read own profile; admin manages all
+-- staff_profiles: staff can read own profile; admin manages writes
 drop policy if exists "Staff read own profile" on public.staff_profiles;
 create policy "Staff read own profile" on public.staff_profiles
   for select to authenticated
-  using (id = auth.uid() or public.is_admin());
+  using (id = (select auth.uid()) or public.is_admin());
 
 drop policy if exists "Admin manage staff_profiles" on public.staff_profiles;
-create policy "Admin manage staff_profiles" on public.staff_profiles
-  for all to authenticated
+drop policy if exists "Admin insert staff_profiles" on public.staff_profiles;
+create policy "Admin insert staff_profiles" on public.staff_profiles
+  for insert to authenticated
+  with check (public.is_admin());
+
+drop policy if exists "Admin update staff_profiles" on public.staff_profiles;
+create policy "Admin update staff_profiles" on public.staff_profiles
+  for update to authenticated
   using (public.is_admin()) with check (public.is_admin());
 
--- school_settings: public read, admin write
+drop policy if exists "Admin delete staff_profiles" on public.staff_profiles;
+create policy "Admin delete staff_profiles" on public.staff_profiles
+  for delete to authenticated
+  using (public.is_admin());
+
+-- school_settings: public read, admin writes
 drop policy if exists "Public read school_settings" on public.school_settings;
 create policy "Public read school_settings" on public.school_settings
   for select using (true);
 
 drop policy if exists "Admin manage school_settings" on public.school_settings;
-create policy "Admin manage school_settings" on public.school_settings
-  for all to authenticated
+drop policy if exists "Admin insert school_settings" on public.school_settings;
+create policy "Admin insert school_settings" on public.school_settings
+  for insert to authenticated
+  with check (public.is_admin());
+
+drop policy if exists "Admin update school_settings" on public.school_settings;
+create policy "Admin update school_settings" on public.school_settings
+  for update to authenticated
   using (public.is_admin()) with check (public.is_admin());
+
+drop policy if exists "Admin delete school_settings" on public.school_settings;
+create policy "Admin delete school_settings" on public.school_settings
+  for delete to authenticated
+  using (public.is_admin());
 
 -- students: staff read (admin & operator), admin write
 drop policy if exists "Staff read students" on public.students;
@@ -1633,27 +1657,76 @@ end;
 $$;
 
 -- ============================================================================
--- 6. RPC GRANTS
+-- 6. RPC GRANTS (LEAST PRIVILEGE)
 -- ============================================================================
 
+-- Internal / helper functions
+revoke all on function public._assert_student_session(uuid, text) from public, anon, authenticated;
+
+revoke all on function public.current_staff_role() from public, anon;
+grant execute on function public.current_staff_role() to authenticated;
+
+revoke all on function public.is_admin() from public, anon;
+grant execute on function public.is_admin() to authenticated;
+
+revoke all on function public.is_staff() from public, anon;
+grant execute on function public.is_staff() to authenticated;
+
+-- Student RPCs (token-verified inside each SECURITY DEFINER function)
+revoke all on function public.verify_student_login(text, text, text) from public;
 grant execute on function public.verify_student_login(text, text, text) to anon, authenticated;
+
+revoke all on function public.logout_student_session(uuid, text) from public;
 grant execute on function public.logout_student_session(uuid, text) to anon, authenticated;
+
+revoke all on function public.get_student_exams(uuid, text) from public;
 grant execute on function public.get_student_exams(uuid, text) to anon, authenticated;
+
+revoke all on function public.start_or_resume_exam(uuid, text, uuid, text) from public;
 grant execute on function public.start_or_resume_exam(uuid, text, uuid, text) to anon, authenticated;
+
+revoke all on function public.save_student_answer(uuid, uuid, text, jsonb) from public;
 grant execute on function public.save_student_answer(uuid, uuid, text, jsonb) to anon, authenticated;
+
+revoke all on function public.submit_exam_attempt(uuid, uuid, text, jsonb, text) from public;
 grant execute on function public.submit_exam_attempt(uuid, uuid, text, jsonb, text) to anon, authenticated;
+
+revoke all on function public.log_exam_violation(uuid, uuid, text, text, text, jsonb) from public;
 grant execute on function public.log_exam_violation(uuid, uuid, text, text, text, jsonb) to anon, authenticated;
 
+-- Staff / Admin RPCs
+revoke all on function public.staff_reset_device_lock(uuid, text, text) from public, anon;
 grant execute on function public.staff_reset_device_lock(uuid, text, text) to authenticated;
+
+revoke all on function public.staff_get_student_cards(text, text, text) from public, anon;
 grant execute on function public.staff_get_student_cards(text, text, text) to authenticated;
+
+revoke all on function public.admin_upsert_student(uuid, text, text, text, text, text, boolean) from public, anon;
 grant execute on function public.admin_upsert_student(uuid, text, text, text, text, text, boolean) to authenticated;
+
+revoke all on function public.admin_import_students(jsonb) from public, anon;
 grant execute on function public.admin_import_students(jsonb) to authenticated;
+
+revoke all on function public.admin_grade_essay_scores(uuid, jsonb) from public, anon;
 grant execute on function public.admin_grade_essay_scores(uuid, jsonb) to authenticated;
+
+revoke all on function public.admin_get_overview_stats() from public, anon;
 grant execute on function public.admin_get_overview_stats() to authenticated;
+
+revoke all on function public.admin_get_item_analysis(uuid) from public, anon;
 grant execute on function public.admin_get_item_analysis(uuid) to authenticated;
+
+revoke all on function public.admin_toggle_staff(uuid, boolean) from public, anon;
 grant execute on function public.admin_toggle_staff(uuid, boolean) to authenticated;
+
+revoke all on function public.admin_update_staff_role(uuid, text) from public, anon;
 grant execute on function public.admin_update_staff_role(uuid, text) to authenticated;
+
+revoke all on function public.admin_assign_students_room(uuid[], text) from public, anon;
 grant execute on function public.admin_assign_students_room(uuid[], text) to authenticated;
+
+revoke all on function public.admin_auto_close_expired_attempts() from public, anon;
+grant execute on function public.admin_auto_close_expired_attempts() to authenticated;
 
 -- ============================================================================
 -- 7. REALTIME PUBLICATION (ANTI-LEMOT CONFIGURATION)
