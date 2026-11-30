@@ -62,23 +62,21 @@ body {
 .mac-ambient-bg {
   background-color: var(--color-bg);
   background-image:
-    radial-gradient(64rem 42rem at 8% -10%, rgba(0, 102, 204, 0.11), transparent 62%),
-    radial-gradient(52rem 38rem at 94% 4%, rgba(99, 102, 241, 0.09), transparent 58%),
-    radial-gradient(48rem 36rem at 52% 108%, rgba(22, 121, 76, 0.07), transparent 60%);
+    radial-gradient(64rem 42rem at 8% -10%, rgba(0, 102, 204, 0.14), transparent 62%),
+    radial-gradient(52rem 38rem at 94% 4%, rgba(56, 189, 248, 0.12), transparent 58%),
+    radial-gradient(48rem 36rem at 52% 108%, rgba(22, 121, 76, 0.08), transparent 60%);
 }
 
 .mac-vibrancy {
   background: linear-gradient(180deg, rgba(244, 246, 251, 0.84) 0%, rgba(238, 240, 244, 0.76) 100%);
-  backdrop-filter: saturate(190%) blur(24px);
-  -webkit-backdrop-filter: saturate(190%) blur(24px);
+  backdrop-filter: blur(24px) saturate(190%);
   box-shadow: inset -1px 0 0 var(--glass-rim);
 }
 
 .mac-toolbar {
   height: var(--layout-toolbar-height);
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.82) 0%, rgba(255, 255, 255, 0.72) 100%);
-  backdrop-filter: saturate(195%) blur(24px);
-  -webkit-backdrop-filter: saturate(195%) blur(24px);
+  backdrop-filter: blur(24px) saturate(195%);
   border-bottom: 1px solid var(--glass-edge);
   box-shadow: inset 0 1px 0 var(--glass-rim), 0 1px 10px rgba(15, 23, 42, 0.03);
 }
@@ -86,8 +84,7 @@ body {
 .mac-liquid-glass {
   position: relative;
   background: linear-gradient(155deg, rgba(255, 255, 255, 0.86) 0%, rgba(255, 255, 255, 0.74) 100%);
-  backdrop-filter: saturate(200%) blur(24px);
-  -webkit-backdrop-filter: saturate(200%) blur(24px);
+  backdrop-filter: blur(24px) saturate(200%);
   border: 1px solid rgba(255, 255, 255, 0.85);
   box-shadow:
     var(--glass-shadow),
@@ -123,8 +120,7 @@ body {
 
 .mac-sheet {
   background: rgba(255, 255, 255, 0.90);
-  backdrop-filter: saturate(190%) blur(28px);
-  -webkit-backdrop-filter: saturate(190%) blur(28px);
+  backdrop-filter: blur(28px) saturate(190%);
   border: 1px solid rgba(255, 255, 255, 0.9);
   border-radius: var(--radius-xl);
   box-shadow: var(--glass-shadow-float), inset 0 1.5px 0 var(--glass-rim), 0 0 0 1px var(--glass-edge);
@@ -149,14 +145,12 @@ body {
   .mac-vibrancy {
     background: var(--color-sidebar);
     backdrop-filter: none;
-    -webkit-backdrop-filter: none;
   }
   .mac-toolbar,
   .mac-liquid-glass,
   .mac-sheet {
     background: var(--color-surface);
     backdrop-filter: none;
-    -webkit-backdrop-filter: none;
   }
 }
 
@@ -188,7 +182,6 @@ body {
     background: var(--color-surface) !important;
     background-color: var(--color-surface) !important;
     backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
     box-shadow: none !important;
   }
 
