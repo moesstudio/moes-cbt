@@ -23,48 +23,50 @@ export function LandingPage() {
   };
 
   return (
-    <div className="min-h-screen bg-bg text-text flex flex-col">
-      {/* Frosted macOS Top Bar */}
-      <header className="mac-toolbar sticky top-0 z-30 px-4 sm:px-8 flex items-center justify-between">
-        <div className="flex items-center gap-3 min-w-0">
-          {settings?.school_logo_url ? (
-            <img
-              src={settings.school_logo_url}
-              alt={`Logo ${settings.school_name}`}
-              className="w-8 h-8 rounded-sm object-cover border border-border shrink-0"
-            />
-          ) : (
-            <div className="w-8 h-8 rounded-sm bg-accent text-on-accent flex items-center justify-center shrink-0">
-              <GraduationCap className="w-4 h-4" aria-hidden="true" />
+    <div className="min-h-screen mac-ambient-bg text-text flex flex-col">
+      {/* Floating macOS Liquid Glass Bar */}
+      <div className="sticky top-3 z-30 px-4 sm:px-8">
+        <header className="mac-liquid-glass max-w-[1040px] w-full mx-auto rounded-pill px-4 sm:px-5 h-[56px] flex items-center justify-between">
+          <div className="flex items-center gap-3 min-w-0">
+            {settings?.school_logo_url ? (
+              <img
+                src={settings.school_logo_url}
+                alt={`Logo ${settings.school_name}`}
+                className="w-8 h-8 rounded-pill object-cover border border-border shrink-0"
+              />
+            ) : (
+              <div className="w-8 h-8 rounded-pill bg-accent text-on-accent flex items-center justify-center shrink-0">
+                <GraduationCap className="w-4 h-4" aria-hidden="true" />
+              </div>
+            )}
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-text truncate">
+                {settingsLoading ? "Memuat..." : settings?.school_name ?? "Moes CBT"}
+              </p>
+              <p className="text-[11px] text-text-muted truncate">
+                Tahun Ajaran {settings?.academic_year ?? "2026/2027"}
+              </p>
             </div>
-          )}
-          <div className="min-w-0">
-            <p className="text-sm font-bold text-text truncate">
-              {settingsLoading ? "Memuat..." : settings?.school_name ?? "Moes CBT"}
-            </p>
-            <p className="text-[11px] text-text-muted truncate">
-              Tahun Ajaran {settings?.academic_year ?? "2026/2027"}
-            </p>
           </div>
-        </div>
 
-        <nav className="flex items-center gap-2">
-          <Link
-            to="/about"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-xs font-medium text-text-muted hover:text-text hover:bg-surface-subtle transition"
-          >
-            <Info className="w-3.5 h-3.5" aria-hidden="true" />
-            <span className="hidden sm:inline">Tentang</span>
-          </Link>
-          <Link
-            to="/design"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-xs font-medium text-text-muted hover:text-text hover:bg-surface-subtle transition"
-          >
-            <Palette className="w-3.5 h-3.5" aria-hidden="true" />
-            <span className="hidden sm:inline">Design System</span>
-          </Link>
-        </nav>
-      </header>
+          <nav className="flex items-center gap-2">
+            <Link
+              to="/about"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-pill text-xs font-medium text-text-muted hover:text-text hover:bg-surface-subtle/80 transition"
+            >
+              <Info className="w-3.5 h-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Tentang</span>
+            </Link>
+            <Link
+              to="/design"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-pill text-xs font-medium text-text-muted hover:text-text hover:bg-surface-subtle/80 transition"
+            >
+              <Palette className="w-3.5 h-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Design System</span>
+            </Link>
+          </nav>
+        </header>
+      </div>
 
       <main className="flex-1 max-w-[1040px] w-full mx-auto px-4 sm:px-8 py-8 sm:py-14 space-y-8">
         {isDemoMode && (
@@ -81,7 +83,7 @@ export function LandingPage() {
         )}
 
         {/* Hero Window */}
-        <section className="mac-window p-6 sm:p-10 space-y-6">
+        <section className="mac-liquid-glass rounded-xl p-6 sm:p-10 space-y-6">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="accent" dot>Moes CBT v1.0</Badge>
             <Badge variant="success">Anti-Lemot & Skala Besar</Badge>
@@ -100,7 +102,7 @@ export function LandingPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
             <Link
               to="/login"
-              className="group p-5 rounded-lg bg-surface-subtle/60 border border-border hover:border-accent hover:bg-accent-soft/40 transition flex flex-col justify-between gap-4"
+              className="group mac-liquid-pill p-5 rounded-lg flex flex-col justify-between gap-4"
             >
               <div className="space-y-2">
                 <div className="w-10 h-10 rounded-md bg-accent text-on-accent flex items-center justify-center">
@@ -119,7 +121,7 @@ export function LandingPage() {
 
             <Link
               to="/admin-login"
-              className="group p-5 rounded-lg bg-surface-subtle/60 border border-border hover:border-accent hover:bg-accent-soft/40 transition flex flex-col justify-between gap-4"
+              className="group mac-liquid-pill p-5 rounded-lg flex flex-col justify-between gap-4"
             >
               <div className="space-y-2">
                 <div className="w-10 h-10 rounded-md bg-surface border border-border text-text flex items-center justify-center">

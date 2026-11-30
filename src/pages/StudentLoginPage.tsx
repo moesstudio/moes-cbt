@@ -46,7 +46,7 @@ export function StudentLoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-bg text-text flex flex-col justify-center p-4 sm:p-6">
+    <div className="min-h-screen mac-ambient-bg text-text flex flex-col justify-center p-4 sm:p-6">
       <div className="max-w-md w-full mx-auto space-y-4">
         <div className="flex items-center justify-between">
           <Link
@@ -59,7 +59,7 @@ export function StudentLoginPage() {
           <Badge variant="neutral">Portal Siswa</Badge>
         </div>
 
-        <div className="mac-window p-6 sm:p-8 space-y-6">
+        <div className="mac-liquid-glass rounded-xl p-6 sm:p-8 space-y-6">
           <div className="flex items-center gap-3">
             <div className="w-11 h-11 rounded-md bg-accent text-on-accent flex items-center justify-center shrink-0">
               <GraduationCap className="w-6 h-6" aria-hidden="true" />

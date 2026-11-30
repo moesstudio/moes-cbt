@@ -93,10 +93,10 @@ export function WindowShell({
                         onSelectNav(item.id);
                         setMobileOpen(false);
                       }}
-                      className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-md text-sm transition duration-150 cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                      className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-lg text-sm transition duration-150 cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                         active
-                          ? "bg-accent-soft text-accent font-semibold"
-                          : "text-text hover:bg-surface-subtle font-medium"
+                          ? "mac-liquid-pill text-accent font-semibold"
+                          : "text-text hover:bg-surface-subtle/70 font-medium"
                       }`}
                     >
                       <span className="flex items-center gap-2.5 min-w-0">
@@ -126,7 +126,7 @@ export function WindowShell({
   );
 
   return (
-    <div className="min-h-screen bg-bg text-text flex">
+    <div className="min-h-screen mac-ambient-bg text-text flex">
       {/* Desktop Frosted Sidebar */}
       <aside className="hidden lg:block w-[248px] shrink-0 mac-vibrancy border-r border-border sticky top-0 h-screen no-print">
         {renderSidebarBody()}

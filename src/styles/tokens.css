@@ -41,6 +41,14 @@
   --layout-sidebar-width: 248px;
   --layout-toolbar-height: 52px;
   --layout-inspector-width: 288px;
+
+  /* macOS Smart Liquid Glass tokens */
+  --glass-surface: rgba(255, 255, 255, 0.74);
+  --glass-surface-strong: rgba(255, 255, 255, 0.86);
+  --glass-rim: rgba(255, 255, 255, 0.95);
+  --glass-edge: rgba(15, 23, 42, 0.08);
+  --glass-shadow: 0 8px 30px rgba(15, 23, 42, 0.07), 0 1.5px 3px rgba(15, 23, 42, 0.05);
+  --glass-shadow-float: 0 16px 48px rgba(15, 23, 42, 0.11), 0 2px 6px rgba(15, 23, 42, 0.05);
 }
 
 body {
@@ -51,18 +59,59 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+.mac-ambient-bg {
+  background-color: var(--color-bg);
+  background-image:
+    radial-gradient(64rem 42rem at 8% -10%, rgba(0, 102, 204, 0.11), transparent 62%),
+    radial-gradient(52rem 38rem at 94% 4%, rgba(99, 102, 241, 0.09), transparent 58%),
+    radial-gradient(48rem 36rem at 52% 108%, rgba(22, 121, 76, 0.07), transparent 60%);
+}
+
 .mac-vibrancy {
-  background-color: color-mix(in srgb, var(--color-sidebar) 84%, transparent);
-  backdrop-filter: saturate(180%) blur(20px);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  background: linear-gradient(180deg, rgba(244, 246, 251, 0.84) 0%, rgba(238, 240, 244, 0.76) 100%);
+  backdrop-filter: saturate(190%) blur(24px);
+  -webkit-backdrop-filter: saturate(190%) blur(24px);
+  box-shadow: inset -1px 0 0 var(--glass-rim);
 }
 
 .mac-toolbar {
   height: var(--layout-toolbar-height);
-  background-color: color-mix(in srgb, var(--color-surface) 82%, transparent);
-  backdrop-filter: saturate(180%) blur(20px);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
-  border-bottom: 1px solid var(--color-border);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.82) 0%, rgba(255, 255, 255, 0.72) 100%);
+  backdrop-filter: saturate(195%) blur(24px);
+  -webkit-backdrop-filter: saturate(195%) blur(24px);
+  border-bottom: 1px solid var(--glass-edge);
+  box-shadow: inset 0 1px 0 var(--glass-rim), 0 1px 10px rgba(15, 23, 42, 0.03);
+}
+
+.mac-liquid-glass {
+  position: relative;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.86) 0%, rgba(255, 255, 255, 0.74) 100%);
+  backdrop-filter: saturate(200%) blur(24px);
+  -webkit-backdrop-filter: saturate(200%) blur(24px);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow:
+    var(--glass-shadow),
+    inset 0 1.5px 0 var(--glass-rim),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.04),
+    0 0 0 1px var(--glass-edge);
+}
+
+.mac-liquid-pill {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.72) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  box-shadow:
+    0 2px 10px rgba(15, 23, 42, 0.05),
+    inset 0 1px 0 var(--glass-rim),
+    0 0 0 1px var(--glass-edge);
+  transition: transform var(--motion-fast) var(--motion-ease), box-shadow var(--motion-base) var(--motion-ease), background var(--motion-base) var(--motion-ease);
+}
+
+.mac-liquid-pill:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(255, 255, 255, 0.84) 100%);
+  box-shadow:
+    0 6px 20px rgba(0, 102, 204, 0.09),
+    inset 0 1.5px 0 var(--glass-rim),
+    0 0 0 1px rgba(0, 102, 204, 0.22);
 }
 
 .mac-window {
@@ -73,14 +122,42 @@ body {
 }
 
 .mac-sheet {
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-border);
+  background: rgba(255, 255, 255, 0.90);
+  backdrop-filter: saturate(190%) blur(28px);
+  -webkit-backdrop-filter: saturate(190%) blur(28px);
+  border: 1px solid rgba(255, 255, 255, 0.9);
   border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-pop);
+  box-shadow: var(--glass-shadow-float), inset 0 1.5px 0 var(--glass-rim), 0 0 0 1px var(--glass-edge);
 }
 
 .mac-tabular {
   font-variant-numeric: tabular-nums;
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .mac-vibrancy {
+    background: var(--color-sidebar);
+  }
+  .mac-toolbar,
+  .mac-liquid-glass,
+  .mac-sheet {
+    background: var(--color-surface);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .mac-vibrancy {
+    background: var(--color-sidebar);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .mac-toolbar,
+  .mac-liquid-glass,
+  .mac-sheet {
+    background: var(--color-surface);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -95,15 +172,20 @@ body {
 }
 
 @media print {
-  body {
+  body,
+  .mac-ambient-bg {
     background-color: var(--color-surface) !important;
+    background-image: none !important;
     color: var(--color-text) !important;
   }
 
   .mac-vibrancy,
   .mac-toolbar,
+  .mac-liquid-glass,
+  .mac-liquid-pill,
   .mac-window,
   .mac-sheet {
+    background: var(--color-surface) !important;
     background-color: var(--color-surface) !important;
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
