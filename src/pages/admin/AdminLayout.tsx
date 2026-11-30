@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { useApp } from "../../context/AppContext";
 import { cbtService } from "../../services/cbtService";
-import { Badge, Button, WindowShell, type SidebarNavItem } from "../../components/ui";
+import { Badge, Button, ThemeToggle, WindowShell, type SidebarNavItem } from "../../components/ui";
 
 const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = {
   overview: { title: "Ringkasan Pelaksanaan", subtitle: "Pantauan peserta, ujian aktif, dan log pelanggaran" },
@@ -92,6 +92,7 @@ export function AdminLayout() {
           <Badge variant={isAdmin ? "success" : "warning"}>
             {isAdmin ? "Admin" : "Operator"}
           </Badge>
+          <ThemeToggle />
         </div>
       }
       sidebarFooter={

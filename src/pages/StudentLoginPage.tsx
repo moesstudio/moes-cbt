@@ -4,7 +4,7 @@ import { ArrowLeft, GraduationCap, IdCard, ShieldAlert } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import { cbtService } from "../services/cbtService";
 import { checkExamBrowser } from "../utils/browserGuard";
-import { AlertBanner, Badge, Button, PasswordInput, TextInput } from "../components/ui";
+import { AlertBanner, Badge, Button, PasswordInput, TextInput, ThemeToggle } from "../components/ui";
 
 export function StudentLoginPage() {
   const navigate = useNavigate();
@@ -56,7 +56,10 @@ export function StudentLoginPage() {
             <ArrowLeft className="w-4 h-4" aria-hidden="true" />
             Beranda Sekolah
           </Link>
-          <Badge variant="neutral">Portal Siswa</Badge>
+          <div className="flex items-center gap-2">
+            <Badge variant="neutral">Portal Siswa</Badge>
+            <ThemeToggle />
+          </div>
         </div>
 
         <div className="mac-liquid-glass rounded-xl p-6 sm:p-8 space-y-6">

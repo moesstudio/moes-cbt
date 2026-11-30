@@ -135,7 +135,7 @@ export function WindowShell({
       {/* Mobile Drawer */}
       {mobileOpen && (
         <div
-          className="fixed inset-0 z-50 lg:hidden bg-text/30 backdrop-blur-xs flex no-print"
+          className="fixed inset-0 z-50 lg:hidden mac-scrim backdrop-blur-xs flex no-print"
           onClick={() => setMobileOpen(false)}
         >
           <aside

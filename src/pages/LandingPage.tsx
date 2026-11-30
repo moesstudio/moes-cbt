@@ -10,7 +10,7 @@ import {
   UserCog,
 } from "lucide-react";
 import { useApp } from "../context/AppContext";
-import { AlertBanner, Badge, Button } from "../components/ui";
+import { AlertBanner, Badge, Button, ThemeToggle } from "../components/ui";
 import { resetDemoData } from "../services/cbtService";
 
 export function LandingPage() {
@@ -64,6 +64,7 @@ export function LandingPage() {
               <Palette className="w-3.5 h-3.5" aria-hidden="true" />
               <span className="hidden sm:inline">Design System</span>
             </Link>
+            <ThemeToggle />
           </nav>
         </header>
       </div>

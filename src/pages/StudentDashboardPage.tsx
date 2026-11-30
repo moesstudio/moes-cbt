@@ -12,7 +12,7 @@ import {
 import { useApp } from "../context/AppContext";
 import { cbtService } from "../services/cbtService";
 import type { StudentExamListItem } from "../types/cbt";
-import { AlertBanner, Badge, Button, Modal, TextInput } from "../components/ui";
+import { AlertBanner, Badge, Button, Modal, TextInput, ThemeToggle } from "../components/ui";
 
 export function StudentDashboardPage() {
   const navigate = useNavigate();
@@ -118,6 +118,7 @@ export function StudentDashboardPage() {
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          <ThemeToggle />
           <Button
             size="sm"
             variant="ghost"

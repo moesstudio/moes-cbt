@@ -44,7 +44,7 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-text/30 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 mac-scrim backdrop-blur-sm"
       onClick={() => {
         if (!locked) onClose();
       }}

@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, Mail, UserCog } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import { cbtService } from "../services/cbtService";
-import { AlertBanner, Badge, Button, PasswordInput, TextInput } from "../components/ui";
+import { AlertBanner, Badge, Button, PasswordInput, TextInput, ThemeToggle } from "../components/ui";
 
 export function StaffLoginPage() {
   const navigate = useNavigate();
@@ -52,7 +52,10 @@ export function StaffLoginPage() {
             <ArrowLeft className="w-4 h-4" aria-hidden="true" />
             Beranda Sekolah
           </Link>
-          <Badge variant="neutral">Portal Staf & Pengawas</Badge>
+          <div className="flex items-center gap-2">
+            <Badge variant="neutral">Portal Staf & Pengawas</Badge>
+            <ThemeToggle />
+          </div>
         </div>
 
         <div className="mac-liquid-glass rounded-xl p-6 sm:p-8 space-y-6">

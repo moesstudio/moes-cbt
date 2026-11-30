@@ -1,5 +1,6 @@
 /* Modern macOS Design Tokens & Material Surfaces for Moes CBT */
 :root {
+  color-scheme: light;
   --color-bg: #f5f5f7;
   --color-surface: #ffffff;
   --color-surface-subtle: #eceef2;
@@ -19,6 +20,7 @@
   --color-warning: #9a5b00;
   --color-warning-soft: #fef5e4;
   --color-on-status: #ffffff;
+  --color-scrim: rgba(15, 23, 42, 0.30);
 
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", Inter, system-ui, "Segoe UI", Roboto, sans-serif;
   --font-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -51,12 +53,52 @@
   --glass-shadow-float: 0 16px 48px rgba(15, 23, 42, 0.11), 0 2px 6px rgba(15, 23, 42, 0.05);
 }
 
+[data-theme="dark"] {
+  color-scheme: dark;
+  --color-bg: #0e1014;
+  --color-surface: #171a21;
+  --color-surface-subtle: #212630;
+  --color-sidebar: #13161c;
+  --color-border: #2c3342;
+  --color-border-input: #5a657a;
+  --color-text: #f3f5f8;
+  --color-text-muted: #9ea8b8;
+  --color-accent: #4da3ff;
+  --color-accent-hover: #6bb4ff;
+  --color-accent-soft: #14263f;
+  --color-on-accent: #071324;
+  --color-danger: #ff6b6b;
+  --color-danger-soft: #33171b;
+  --color-success: #34d399;
+  --color-success-soft: #112b22;
+  --color-warning: #fbbf24;
+  --color-warning-soft: #33250e;
+  --color-on-status: #081218;
+  --color-scrim: rgba(0, 0, 0, 0.62);
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.32), 0 6px 16px rgba(0, 0, 0, 0.28);
+  --shadow-window: 0 2px 4px rgba(0, 0, 0, 0.38), 0 14px 36px rgba(0, 0, 0, 0.45);
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.45), 0 24px 56px rgba(0, 0, 0, 0.62);
+
+  /* macOS Dark Liquid Glass tokens */
+  --glass-surface: rgba(24, 28, 37, 0.72);
+  --glass-surface-strong: rgba(28, 33, 44, 0.84);
+  --glass-rim: rgba(255, 255, 255, 0.14);
+  --glass-edge: rgba(255, 255, 255, 0.08);
+  --glass-shadow: 0 10px 34px rgba(0, 0, 0, 0.45), 0 1.5px 3px rgba(0, 0, 0, 0.35);
+  --glass-shadow-float: 0 20px 56px rgba(0, 0, 0, 0.62), 0 2px 8px rgba(0, 0, 0, 0.42);
+}
+
 body {
   background-color: var(--color-bg);
   color: var(--color-text);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+.mac-scrim {
+  background-color: var(--color-scrim);
 }
 
 .mac-ambient-bg {
@@ -130,25 +172,86 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+[data-theme="dark"] .mac-ambient-bg {
+  background-color: var(--color-bg);
+  background-image:
+    radial-gradient(64rem 42rem at 8% -10%, rgba(77, 163, 255, 0.16), transparent 62%),
+    radial-gradient(52rem 38rem at 94% 4%, rgba(56, 189, 248, 0.10), transparent 58%),
+    radial-gradient(48rem 36rem at 52% 108%, rgba(52, 211, 153, 0.08), transparent 60%);
+}
+
+[data-theme="dark"] .mac-vibrancy {
+  background: linear-gradient(180deg, rgba(22, 26, 34, 0.84) 0%, rgba(16, 19, 26, 0.78) 100%);
+  box-shadow: inset -1px 0 0 var(--glass-edge);
+}
+
+[data-theme="dark"] .mac-toolbar {
+  background: linear-gradient(180deg, rgba(24, 28, 36, 0.84) 0%, rgba(18, 21, 28, 0.76) 100%);
+  border-bottom: 1px solid var(--glass-edge);
+  box-shadow: inset 0 1px 0 var(--glass-rim), 0 2px 14px rgba(0, 0, 0, 0.28);
+}
+
+[data-theme="dark"] .mac-liquid-glass {
+  background: linear-gradient(155deg, rgba(32, 37, 49, 0.82) 0%, rgba(20, 24, 33, 0.72) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    var(--glass-shadow),
+    inset 0 1.5px 0 var(--glass-rim),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.35),
+    0 0 0 1px rgba(0, 0, 0, 0.35);
+}
+
+[data-theme="dark"] .mac-liquid-pill {
+  background: linear-gradient(180deg, rgba(42, 49, 64, 0.82) 0%, rgba(28, 33, 44, 0.74) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    0 2px 10px rgba(0, 0, 0, 0.32),
+    inset 0 1px 0 var(--glass-rim);
+}
+
+[data-theme="dark"] .mac-liquid-pill:hover {
+  background: linear-gradient(180deg, rgba(52, 60, 78, 0.90) 0%, rgba(36, 42, 56, 0.82) 100%);
+  box-shadow:
+    0 8px 24px rgba(77, 163, 255, 0.18),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.20),
+    0 0 0 1px rgba(77, 163, 255, 0.35);
+}
+
+[data-theme="dark"] .mac-sheet {
+  background: rgba(24, 28, 37, 0.90);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    var(--glass-shadow-float),
+    inset 0 1.5px 0 var(--glass-rim);
+}
+
 @supports not (backdrop-filter: blur(1px)) {
-  .mac-vibrancy {
+  .mac-vibrancy,
+  [data-theme="dark"] .mac-vibrancy {
     background: var(--color-sidebar);
   }
   .mac-toolbar,
+  [data-theme="dark"] .mac-toolbar,
   .mac-liquid-glass,
-  .mac-sheet {
+  [data-theme="dark"] .mac-liquid-glass,
+  .mac-sheet,
+  [data-theme="dark"] .mac-sheet {
     background: var(--color-surface);
   }
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  .mac-vibrancy {
+  .mac-vibrancy,
+  [data-theme="dark"] .mac-vibrancy {
     background: var(--color-sidebar);
     backdrop-filter: none;
   }
   .mac-toolbar,
+  [data-theme="dark"] .mac-toolbar,
   .mac-liquid-glass,
-  .mac-sheet {
+  [data-theme="dark"] .mac-liquid-glass,
+  .mac-sheet,
+  [data-theme="dark"] .mac-sheet {
     background: var(--color-surface);
     backdrop-filter: none;
   }
@@ -166,8 +269,20 @@ body {
 }
 
 @media print {
+  :root,
+  [data-theme="dark"] {
+    color-scheme: light;
+    --color-bg: #ffffff;
+    --color-surface: #ffffff;
+    --color-surface-subtle: #f5f5f7;
+    --color-border: #d8dce3;
+    --color-text: #1d1d1f;
+    --color-text-muted: #575d66;
+  }
+
   body,
-  .mac-ambient-bg {
+  .mac-ambient-bg,
+  [data-theme="dark"] .mac-ambient-bg {
     background-color: var(--color-surface) !important;
     background-image: none !important;
     color: var(--color-text) !important;

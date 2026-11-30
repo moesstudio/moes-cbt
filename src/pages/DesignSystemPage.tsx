@@ -28,6 +28,7 @@ import {
   SegmentedControl,
   Select,
   TextInput,
+  ThemeToggle,
   WindowShell,
   type Column,
   type SidebarNavItem,
@@ -128,6 +129,7 @@ export function DesignSystemPage() {
           <Button size="sm" variant="secondary" onClick={() => setModalOpen(true)}>
             Buka Sheet
           </Button>
+          <ThemeToggle />
         </div>
       }
       sidebarFooter={
@@ -169,9 +171,12 @@ export function DesignSystemPage() {
 
         {/* Color Tokens */}
         <section className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h3 className="text-base font-bold text-text">1. Token Warna Semantik</h3>
-            <span className="text-xs text-text-muted">WCAG 2.2 AA/AAA terverifikasi</span>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-base font-bold text-text">1. Token Warna Semantik</h3>
+              <span className="text-xs text-text-muted">WCAG 2.2 AA/AAA terverifikasi (Light & Dark Mode)</span>
+            </div>
+            <ThemeToggle variant="segmented" />
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
             {COLOR_SWATCHES.map((sw) => (

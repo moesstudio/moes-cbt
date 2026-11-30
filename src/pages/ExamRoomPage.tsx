@@ -27,6 +27,7 @@ import {
   Modal,
   QuestionNavigatorGrid,
   RichContentRenderer,
+  ThemeToggle,
 } from "../components/ui";
 
 interface RenderedQuestion extends StudentQuestion {
@@ -650,6 +651,7 @@ export function ExamRoomPage() {
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          <ThemeToggle />
           {secondsLeft !== null && <CountdownTimer secondsRemaining={secondsLeft} />}
           <Button
             size="sm"

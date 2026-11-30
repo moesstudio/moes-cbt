@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { ArrowLeft, Cpu, GraduationCap, Lock, ShieldCheck } from "lucide-react";
 import { useApp } from "../context/AppContext";
-import { Badge } from "../components/ui";
+import { Badge, ThemeToggle } from "../components/ui";
 
 export function AboutPage() {
   const { settings } = useApp();
@@ -9,13 +9,16 @@ export function AboutPage() {
   return (
     <div className="min-h-screen bg-bg text-text p-4 sm:p-8 flex flex-col justify-center">
       <div className="max-w-3xl w-full mx-auto space-y-4">
-        <Link
-          to="/"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-text-muted hover:text-text transition"
-        >
-          <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-          Kembali ke Beranda
-        </Link>
+        <div className="flex items-center justify-between">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-text-muted hover:text-text transition"
+          >
+            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+            Kembali ke Beranda
+          </Link>
+          <ThemeToggle />
+        </div>
 
         <div className="mac-window p-6 sm:p-8 space-y-6">
           <div className="flex items-center gap-3.5">

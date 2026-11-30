@@ -211,4 +211,25 @@ test.describe("F01-F03 Student Login, Exam Execution, and Anti-Cheat", () => {
 
     assertNoErrors();
   });
+
+  test("Dark Mode toggle switches theme, persists across reload, and restores Light Mode", async ({
+    page,
+  }) => {
+    const assertNoErrors = attachErrorGuards(page);
+
+    await page.goto("/");
+    await page.getByRole("button", { name: "Ganti ke Mode Gelap" }).click();
+
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    const darkBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    expect(darkBg).toBe("rgb(14, 16, 20)");
+
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+
+    await page.getByRole("button", { name: "Ganti ke Mode Terang" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+
+    assertNoErrors();
+  });
 });

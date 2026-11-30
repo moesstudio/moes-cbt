@@ -8,3 +8,4 @@ export * from "./Modal";
 export * from "./DataTable";
 export * from "./WindowShell";
 export * from "./ExamPrimitives";
+export * from "./ThemeToggle";

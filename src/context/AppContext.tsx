@@ -6,6 +6,10 @@ import { AlertBanner, type AlertVariant } from "../components/ui";
 const STUDENT_SESSION_KEY = "moes_cbt_student_session";
 const STUDENT_DEVICE_TOKEN_KEY = "moes_cbt_student_device_token";
 const STAFF_SESSION_KEY = "moes_cbt_staff_session";
+const THEME_STORAGE_KEY = "moes_cbt_theme";
+
+export type ThemePreference = "system" | "light" | "dark";
+export type ResolvedTheme = "light" | "dark";
 
 interface ToastItem {
   id: string;
@@ -25,9 +29,30 @@ interface AppContextValue {
   setStaffSession: (session: StaffSession | null) => void;
   showToast: (message: string, variant?: AlertVariant, title?: string) => void;
   isDemoMode: boolean;
+  theme: ThemePreference;
+  resolvedTheme: ResolvedTheme;
+  setTheme: (next: ThemePreference) => void;
+  toggleTheme: () => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
+
+function readStoredTheme(): ThemePreference {
+  try {
+    const raw = localStorage.getItem(THEME_STORAGE_KEY);
+    if (raw === "light" || raw === "dark" || raw === "system") {
+      return raw;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return "system";
+}
+
+function getSystemDarkPreference(): boolean {
+  if (typeof window === "undefined" || !window.matchMedia) return false;
+  return window.matchMedia("(prefers-color-scheme: dark)").matches;
+}
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [bootstrapping, setBootstrapping] = useState(true);
@@ -35,6 +60,38 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = useState<SchoolSettings | null>(null);
   const [settingsLoading, setSettingsLoading] = useState(true);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const [theme, setThemeState] = useState<ThemePreference>(readStoredTheme);
+  const [systemDark, setSystemDark] = useState<boolean>(getSystemDarkPreference);
+
+  const resolvedTheme: ResolvedTheme =
+    theme === "system" ? (systemDark ? "dark" : "light") : theme;
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = (e: MediaQueryListEvent) => setSystemDark(e.matches);
+    setSystemDark(mq.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = resolvedTheme;
+    document.documentElement.style.colorScheme = resolvedTheme;
+  }, [resolvedTheme]);
+
+  const setTheme = useCallback((next: ThemePreference) => {
+    setThemeState(next);
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, next);
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    setTheme(resolvedTheme === "dark" ? "light" : "dark");
+  }, [resolvedTheme, setTheme]);
 
   const [studentSession, setStudentSessionState] = useState<StudentSession | null>(() => {
     try {
@@ -152,6 +209,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setStaffSession,
         showToast,
         isDemoMode,
+        theme,
+        resolvedTheme,
+        setTheme,
+        toggleTheme,
       }}
     >
       {bootstrapping ? (
