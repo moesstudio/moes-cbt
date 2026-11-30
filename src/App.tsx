@@ -71,6 +71,7 @@ export function App() {
             <Route path="/student" element={<StudentDashboardPage />} />
             <Route path="/student/exam/:examId" element={<ExamRoomPage />} />
             <Route path="/admin-login" element={<StaffLoginPage />} />
+            <Route path="/admin/login" element={<Navigate to="/admin-login" replace />} />
             <Route path="/about" element={<AboutPage />} />
             <Route path="/design" element={<DesignSystemPage />} />
 

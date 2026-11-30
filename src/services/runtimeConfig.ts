@@ -25,7 +25,7 @@ function isValidAnonKey(key: string): boolean {
 
 export async function loadRuntimeConfig(): Promise<RuntimeConfig> {
   try {
-    const res = await fetch("./config.json", { cache: "no-store" });
+    const res = await fetch("/config.json", { cache: "no-store" });
     if (res.ok) {
       const json = (await res.json()) as Partial<{
         supabaseUrl: string;
