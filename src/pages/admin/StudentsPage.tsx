@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import {
+  Dices,
   Download,
   FileSpreadsheet,
   KeyRound,
@@ -10,11 +11,12 @@ import {
   Upload,
 } from "lucide-react";
 import { useApp } from "../../context/AppContext";
-import { cbtService } from "../../services/cbtService";
+import { cbtService, type StudentSortBy } from "../../services/cbtService";
 import type { Student } from "../../types/cbt";
 import {
   downloadStudentTemplateExcel,
   exportStudentsToExcel,
+  generateRandomPin,
   parseExcelStudents,
 } from "../../utils/importers";
 import {
@@ -36,14 +38,16 @@ export function StudentsPage() {
   const [students, setStudents] = useState<Student[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
-  const pageSize = 20;
+  const [pageSize, setPageSize] = useState(20);
   const [loading, setLoading] = useState(true);
 
   const [search, setSearch] = useState("");
   const [classFilter, setClassFilter] = useState("");
   const [roomFilter, setRoomFilter] = useState("");
+  const [sortBy, setSortBy] = useState<StudentSortBy>("class_asc");
   const [classes, setClasses] = useState<string[]>([]);
   const [rooms, setRooms] = useState<string[]>([]);
+  const [exporting, setExporting] = useState(false);
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Student | null>(null);
@@ -57,6 +61,7 @@ export function StudentsPage() {
 
   const [importOpen, setImportOpen] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [autoGeneratePin, setAutoGeneratePin] = useState(true);
   const [deleteTarget, setDeleteTarget] = useState<Student | null>(null);
 
   const loadMeta = useCallback(async () => {
@@ -74,6 +79,7 @@ export function StudentsPage() {
         search,
         className: classFilter || undefined,
         examRoom: roomFilter || undefined,
+        sortBy,
       });
       setStudents(res.data);
       setTotal(res.total);
@@ -82,7 +88,7 @@ export function StudentsPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, search, classFilter, roomFilter, showToast]);
+  }, [page, pageSize, search, classFilter, roomFilter, sortBy, showToast]);
 
   useEffect(() => {
     void loadMeta();
@@ -98,7 +104,7 @@ export function StudentsPage() {
     setFullName("");
     setClassName("");
     setExamRoom("");
-    setPin("123456");
+    setPin(generateRandomPin(6));
     setIsActive(true);
     setFormOpen(true);
   };
@@ -157,7 +163,7 @@ export function StudentsPage() {
   const handleImportFile = async (file: File) => {
     setImporting(true);
     try {
-      const parsed = await parseExcelStudents(file);
+      const parsed = await parseExcelStudents(file, { autoGeneratePin });
       if (parsed.length === 0) {
         showToast("Tidak ada baris valid (kolom wajib: NIS, Nama Lengkap, Kelas).", "warning");
         return;
@@ -173,6 +179,42 @@ export function StudentsPage() {
       showToast(err instanceof Error ? err.message : "Gagal memproses Excel.", "danger");
     } finally {
       setImporting(false);
+    }
+  };
+
+  const handleExport = async () => {
+    setExporting(true);
+    try {
+      const [allRes, cards] = await Promise.all([
+        cbtService.listStudents({
+          page: 1,
+          pageSize: 5000,
+          search,
+          className: classFilter || undefined,
+          examRoom: roomFilter || undefined,
+          sortBy,
+        }),
+        cbtService
+          .getStudentCards({
+            className: classFilter || undefined,
+            examRoom: roomFilter || undefined,
+            search: search || undefined,
+          })
+          .catch(() => []),
+      ]);
+      const pinMap = new Map(cards.map((c) => [c.id, c.pin]));
+      const merged = allRes.data.map((s) => ({ ...s, pin: pinMap.get(s.id) ?? "" }));
+      exportStudentsToExcel(merged);
+      showToast(
+        merged.length > 0
+          ? `${merged.length} data siswa & sheet template import berhasil diexport.`
+          : "Blanko & template import siswa berhasil diunduh.",
+        "success"
+      );
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Gagal mengexport data siswa.", "danger");
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -260,8 +302,8 @@ export function StudentsPage() {
   return (
     <div className="space-y-5">
       {/* Toolbar */}
-      <div className="mac-window p-4 flex flex-col lg:flex-row lg:items-end justify-between gap-3">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-1">
+      <div className="mac-window p-4 flex flex-col gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <TextInput
             label="Cari NIS / Nama"
             placeholder="Ketik kata kunci..."
@@ -299,9 +341,27 @@ export function StudentsPage() {
               ...rooms.map((r) => ({ value: r, label: r })),
             ]}
           />
+          <Select
+            label="Urutkan"
+            size="sm"
+            value={sortBy}
+            onChange={(e) => {
+              setPage(1);
+              setSortBy(e.target.value as StudentSortBy);
+            }}
+            options={[
+              { value: "class_asc", label: "Kelas & Nama A–Z" },
+              { value: "name_asc", label: "Nama Lengkap A–Z" },
+              { value: "name_desc", label: "Nama Lengkap Z–A" },
+              { value: "nis_asc", label: "NIS Terkecil" },
+              { value: "nis_desc", label: "NIS Terbesar" },
+              { value: "room_asc", label: "Ruang Ujian A–Z" },
+              { value: "newest", label: "Terbaru Ditambahkan" },
+            ]}
+          />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           <Button
             size="sm"
             variant="secondary"
@@ -313,13 +373,22 @@ export function StudentsPage() {
           <Button
             size="sm"
             variant="secondary"
-            onClick={() => exportStudentsToExcel(students)}
+            loading={exporting}
+            onClick={() => void handleExport()}
             icon={<FileSpreadsheet className="w-3.5 h-3.5" />}
           >
             Export
           </Button>
           {isAdmin && (
             <>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={downloadStudentTemplateExcel}
+                icon={<Download className="w-3.5 h-3.5" />}
+              >
+                Blanko / Template
+              </Button>
               <Button
                 size="sm"
                 variant="secondary"
@@ -343,8 +412,13 @@ export function StudentsPage() {
         loading={loading}
         page={page}
         pageSize={pageSize}
+        pageSizeOptions={[10, 20, 50, 100]}
         totalCount={total}
         onPageChange={setPage}
+        onPageSizeChange={(next) => {
+          setPage(1);
+          setPageSize(next);
+        }}
         emptyTitle="Tidak ada siswa ditemukan"
         emptyDescription="Tambahkan siswa secara manual atau import melalui file Excel."
       />
@@ -386,12 +460,25 @@ export function StudentsPage() {
               onChange={(e) => setExamRoom(e.target.value)}
             />
           </div>
-          <TextInput
-            label={editing ? "PIN Baru (opsional)" : "PIN Login"}
-            placeholder={editing ? "Kosongkan jika tidak diubah" : "Default: 123456"}
-            value={pin}
-            onChange={(e) => setPin(e.target.value)}
-          />
+          <div className="flex items-end gap-2">
+            <div className="flex-1">
+              <TextInput
+                label={editing ? "PIN Baru (opsional)" : "PIN Login"}
+                placeholder={editing ? "Kosongkan jika tidak diubah" : "6 digit angka"}
+                value={pin}
+                onChange={(e) => setPin(e.target.value)}
+              />
+            </div>
+            <Button
+              type="button"
+              size="md"
+              variant="secondary"
+              onClick={() => setPin(generateRandomPin(6))}
+              icon={<Dices className="w-4 h-4" />}
+            >
+              Acak PIN
+            </Button>
+          </div>
           <label className="flex items-center gap-2 text-xs font-medium text-text pt-1 cursor-pointer">
             <input
               type="checkbox"
@@ -409,23 +496,39 @@ export function StudentsPage() {
         open={importOpen}
         onClose={() => setImportOpen(false)}
         title="Import Siswa dari Excel"
-        subtitle="Gunakan template agar kolom NIS, Nama Lengkap, Kelas, Ruang, dan PIN terbaca otomatis."
+        subtitle="Template (.xlsx) menyertakan contoh, 100 baris blanko, dan rumus PIN 6 digit otomatis."
         footer={
           <Button
             variant="secondary"
             onClick={downloadStudentTemplateExcel}
             icon={<Download className="w-3.5 h-3.5" />}
           >
-            Download Template (.xlsx)
+            Download Blanko & Template (.xlsx)
           </Button>
         }
       >
-        <FileDropzone
-          label={importing ? "Memproses file Excel..." : "Pilih atau seret file .xlsx / .xls"}
-          helperText="Mendukung ribuan baris siswa sekaligus."
-          accept=".xlsx,.xls"
-          onFileSelected={(file) => void handleImportFile(file)}
-        />
+        <div className="space-y-4">
+          <label className="flex items-start gap-2.5 text-xs text-text p-3 rounded-md bg-surface-subtle/60 border border-border cursor-pointer">
+            <input
+              type="checkbox"
+              checked={autoGeneratePin}
+              onChange={(e) => setAutoGeneratePin(e.target.checked)}
+              className="mt-0.5 rounded-sm"
+            />
+            <span>
+              <strong className="block">Buat PIN acak 6 digit otomatis untuk kolom PIN kosong / AUTO</strong>
+              <span className="text-text-muted">
+                Jika dimatikan, baris tanpa PIN akan memakai PIN bawaan 123456.
+              </span>
+            </span>
+          </label>
+          <FileDropzone
+            label={importing ? "Memproses file Excel..." : "Pilih atau seret file .xlsx / .xls"}
+            helperText="Mendukung ribuan baris siswa sekaligus beserta kolom PIN."
+            accept=".xlsx,.xls"
+            onFileSelected={(file) => void handleImportFile(file)}
+          />
+        </div>
       </Modal>
 
       <ConfirmDialog

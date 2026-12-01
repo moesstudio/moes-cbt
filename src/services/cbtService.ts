@@ -24,12 +24,28 @@ import { blobToDataUrl } from "../utils/media";
 import { loadRuntimeConfig } from "./runtimeConfig";
 import { createSupabaseDataService } from "./supabaseDataService";
 
+export type StudentSortBy =
+  | "class_asc"
+  | "name_asc"
+  | "name_desc"
+  | "nis_asc"
+  | "nis_desc"
+  | "room_asc"
+  | "newest";
+
+export type AttemptSortBy =
+  | "submitted_desc"
+  | "score_desc"
+  | "score_asc"
+  | "violations_desc";
+
 export interface StudentQueryParams {
   page: number;
   pageSize: number;
   search?: string;
   className?: string;
   examRoom?: string;
+  sortBy?: StudentSortBy;
 }
 
 export interface AttemptQueryParams {
@@ -38,6 +54,7 @@ export interface AttemptQueryParams {
   examId?: string;
   status?: AttemptStatus | "";
   search?: string;
+  sortBy?: AttemptSortBy;
 }
 
 export interface ViolationQueryParams {
@@ -1150,7 +1167,7 @@ export const demoDataService: CbtDataService = {
     };
   },
 
-  async listStudents({ page, pageSize, search, className, examRoom }) {
+  async listStudents({ page, pageSize, search, className, examRoom, sortBy = "class_asc" }) {
     const db = loadDemoDb();
     const q = (search ?? "").trim().toLowerCase();
     const filtered = db.students
@@ -1166,7 +1183,31 @@ export const demoDataService: CbtDataService = {
         }
         return true;
       })
-      .sort((a, b) => a.class_name.localeCompare(b.class_name) || a.full_name.localeCompare(b.full_name))
+      .sort((a, b) => {
+        switch (sortBy) {
+          case "name_asc":
+            return a.full_name.localeCompare(b.full_name) || a.nis.localeCompare(b.nis);
+          case "name_desc":
+            return b.full_name.localeCompare(a.full_name) || a.nis.localeCompare(b.nis);
+          case "nis_asc":
+            return a.nis.localeCompare(b.nis, undefined, { numeric: true });
+          case "nis_desc":
+            return b.nis.localeCompare(a.nis, undefined, { numeric: true });
+          case "room_asc":
+            return (
+              (a.exam_room || "zzz").localeCompare(b.exam_room || "zzz") ||
+              a.full_name.localeCompare(b.full_name)
+            );
+          case "newest":
+            return b.created_at.localeCompare(a.created_at);
+          case "class_asc":
+          default:
+            return (
+              a.class_name.localeCompare(b.class_name) ||
+              a.full_name.localeCompare(b.full_name)
+            );
+        }
+      })
       .map(({ pin: _omit, ...rest }) => rest);
 
     const start = (page - 1) * pageSize;
@@ -1441,7 +1482,7 @@ export const demoDataService: CbtDataService = {
     saveDemoDb(db);
   },
 
-  async listAttempts({ page, pageSize, examId, status, search }) {
+  async listAttempts({ page, pageSize, examId, status, search, sortBy = "submitted_desc" }) {
     const db = loadDemoDb();
     const q = (search ?? "").trim().toLowerCase();
 
@@ -1473,7 +1514,22 @@ export const demoDataService: CbtDataService = {
         }
         return true;
       })
-      .sort((a, b) => (b.submitted_at ?? b.started_at).localeCompare(a.submitted_at ?? a.started_at));
+      .sort((a, b) => {
+        const timeCmp = (b.submitted_at ?? b.started_at).localeCompare(
+          a.submitted_at ?? a.started_at
+        );
+        switch (sortBy) {
+          case "score_desc":
+            return b.score - a.score || timeCmp;
+          case "score_asc":
+            return a.score - b.score || timeCmp;
+          case "violations_desc":
+            return b.violation_count - a.violation_count || timeCmp;
+          case "submitted_desc":
+          default:
+            return timeCmp;
+        }
+      });
 
     const start = (page - 1) * pageSize;
     return {

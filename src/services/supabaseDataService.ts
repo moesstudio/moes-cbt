@@ -263,7 +263,7 @@ export function createSupabaseDataService(
       return unwrap(data as OverviewStats | null, error, "Gagal memuat ringkasan statistik.");
     },
 
-    async listStudents({ page, pageSize, search, className, examRoom }) {
+    async listStudents({ page, pageSize, search, className, examRoom, sortBy = "class_asc" }) {
       const from = (page - 1) * pageSize;
       const to = from + pageSize - 1;
       let query = supabase
@@ -271,10 +271,34 @@ export function createSupabaseDataService(
         .select(
           "id, nis, full_name, class_name, exam_room, is_active, active_session_token, last_login_at, created_at",
           { count: "exact" }
-        )
-        .order("class_name", { ascending: true })
-        .order("full_name", { ascending: true })
-        .range(from, to);
+        );
+
+      switch (sortBy) {
+        case "name_asc":
+          query = query.order("full_name", { ascending: true }).order("nis", { ascending: true });
+          break;
+        case "name_desc":
+          query = query.order("full_name", { ascending: false }).order("nis", { ascending: true });
+          break;
+        case "nis_asc":
+          query = query.order("nis", { ascending: true });
+          break;
+        case "nis_desc":
+          query = query.order("nis", { ascending: false });
+          break;
+        case "room_asc":
+          query = query.order("exam_room", { ascending: true }).order("full_name", { ascending: true });
+          break;
+        case "newest":
+          query = query.order("created_at", { ascending: false });
+          break;
+        case "class_asc":
+        default:
+          query = query.order("class_name", { ascending: true }).order("full_name", { ascending: true });
+          break;
+      }
+
+      query = query.range(from, to);
 
       if (className) query = query.eq("class_name", className);
       if (examRoom) query = query.eq("exam_room", examRoom);
@@ -455,7 +479,7 @@ export function createSupabaseDataService(
       if (error) throw new Error(error.message);
     },
 
-    async listAttempts({ page, pageSize, examId, status, search }) {
+    async listAttempts({ page, pageSize, examId, status, search, sortBy = "submitted_desc" }) {
       let matchingStudentIds: string[] | null = null;
       if (search?.trim()) {
         const term = search.trim();
@@ -478,9 +502,31 @@ export function createSupabaseDataService(
         .select(
           "*, students(nis, full_name, class_name, exam_room), exams(title, subject)",
           { count: "exact" }
-        )
-        .order("submitted_at", { ascending: false, nullsFirst: false })
-        .range(from, to);
+        );
+
+      switch (sortBy) {
+        case "score_desc":
+          query = query
+            .order("score", { ascending: false })
+            .order("submitted_at", { ascending: false, nullsFirst: false });
+          break;
+        case "score_asc":
+          query = query
+            .order("score", { ascending: true })
+            .order("submitted_at", { ascending: false, nullsFirst: false });
+          break;
+        case "violations_desc":
+          query = query
+            .order("violation_count", { ascending: false })
+            .order("submitted_at", { ascending: false, nullsFirst: false });
+          break;
+        case "submitted_desc":
+        default:
+          query = query.order("submitted_at", { ascending: false, nullsFirst: false });
+          break;
+      }
+
+      query = query.range(from, to);
 
       if (examId) query = query.eq("exam_id", examId);
       if (status) query = query.eq("status", status);

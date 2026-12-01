@@ -1,10 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, FileSpreadsheet, FileText, Image as ImageIcon, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Download, FileSpreadsheet, FileText, Image as ImageIcon, Plus, Trash2 } from "lucide-react";
 import { useApp } from "../../context/AppContext";
 import { cbtService } from "../../services/cbtService";
 import type { Exam, Question, QuestionType } from "../../types/cbt";
-import { parseDocxQuestions, parseExcelQuestions } from "../../utils/importers";
+import {
+  downloadQuestionTemplateDocx,
+  downloadQuestionTemplateExcel,
+  exportQuestionsToExcel,
+  parseDocxQuestions,
+  parseExcelQuestions,
+} from "../../utils/importers";
 import { compressImageToWebp } from "../../utils/media";
 import {
   AlertBanner,
@@ -218,6 +224,14 @@ export function QuestionsPage() {
           <Button
             size="sm"
             variant="secondary"
+            onClick={() => exportQuestionsToExcel(exam?.title ?? "bank-soal", questions)}
+            icon={<Download className="w-3.5 h-3.5" />}
+          >
+            Export / Blanko Excel
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
             onClick={() => setImportMode("docx")}
             icon={<FileText className="w-3.5 h-3.5" />}
           >
@@ -240,11 +254,29 @@ export function QuestionsPage() {
       {loading ? (
         <div className="mac-window p-10 text-center text-sm text-text-muted">Memuat soal...</div>
       ) : questions.length === 0 ? (
-        <div className="mac-window p-10 text-center space-y-2">
+        <div className="mac-window p-10 text-center space-y-3">
           <p className="text-sm font-semibold text-text">Belum ada soal pada ujian ini</p>
           <p className="text-xs text-text-muted">
-            Tambahkan soal manual atau gunakan Import Word (.docx) / Excel.
+            Tambahkan soal manual atau unduh template Word (.docx) / Excel (.xlsx) untuk impor massal.
           </p>
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => void downloadQuestionTemplateDocx()}
+              icon={<Download className="w-3.5 h-3.5" />}
+            >
+              Template Word (.docx)
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={downloadQuestionTemplateExcel}
+              icon={<Download className="w-3.5 h-3.5" />}
+            >
+              Template Excel (.xlsx)
+            </Button>
+          </div>
         </div>
       ) : (
         <div className="space-y-4">
@@ -413,6 +445,25 @@ export function QuestionsPage() {
           importMode === "docx"
             ? "Mendukung format nomor 1., opsi A.–E., KUNCI:, BOBOT:, TIPE:, beserta gambar tertanam."
             : "Gunakan kolom: Soal, Tipe, A, B, C, D, E, Kunci, Bobot."
+        }
+        footer={
+          importMode === "docx" ? (
+            <Button
+              variant="secondary"
+              onClick={() => void downloadQuestionTemplateDocx()}
+              icon={<Download className="w-3.5 h-3.5" />}
+            >
+              Download Template Word (.docx)
+            </Button>
+          ) : (
+            <Button
+              variant="secondary"
+              onClick={downloadQuestionTemplateExcel}
+              icon={<Download className="w-3.5 h-3.5" />}
+            >
+              Download Template Excel (.xlsx)
+            </Button>
+          )
         }
       >
         <FileDropzone

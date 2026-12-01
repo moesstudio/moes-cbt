@@ -139,4 +139,30 @@ test.describe("F07-F10 Admin Exams, Grading, Analysis, Reports & Operator RBAC",
 
     assertNoErrors();
   });
+
+  test("Questions page provides Export/Blanko Excel and Word/Excel templates in import modals", async ({
+    page,
+  }) => {
+    const assertNoErrors = attachErrorGuards(page);
+
+    await loginAsStaff(page, "admin@moescbt.local", "admin123");
+    await page.getByRole("button", { name: "Ujian & Soal" }).click();
+    await page.getByRole("button", { name: "Kelola Soal" }).first().click();
+
+    await expect(page.getByRole("button", { name: "Export / Blanko Excel" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Import Word (.docx)" }).click();
+    await expect(
+      page.getByRole("button", { name: "Download Template Word (.docx)" })
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Tutup jendela dialog" }).click();
+
+    await page.getByRole("button", { name: "Import Excel" }).click();
+    await expect(
+      page.getByRole("button", { name: "Download Template Excel (.xlsx)" })
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Tutup jendela dialog" }).click();
+
+    assertNoErrors();
+  });
 });

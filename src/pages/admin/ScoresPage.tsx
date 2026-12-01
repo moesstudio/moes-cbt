@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { FileSpreadsheet, RotateCcw, Search, Unlock } from "lucide-react";
 import { useApp } from "../../context/AppContext";
-import { cbtService } from "../../services/cbtService";
+import { cbtService, type AttemptSortBy } from "../../services/cbtService";
 import type { AttemptStatus, Exam, ExamAttempt, Question } from "../../types/cbt";
 import { exportScoresToExcel } from "../../utils/importers";
 import {
@@ -24,8 +24,10 @@ export function ScoresPage() {
   const [examFilter, setExamFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState<AttemptStatus | "">("");
   const [search, setSearch] = useState("");
+  const [sortBy, setSortBy] = useState<AttemptSortBy>("submitted_desc");
   const [page, setPage] = useState(1);
-  const pageSize = 20;
+  const [pageSize, setPageSize] = useState(20);
+  const [exporting, setExporting] = useState(false);
 
   const [attempts, setAttempts] = useState<ExamAttempt[]>([]);
   const [total, setTotal] = useState(0);
@@ -53,13 +55,14 @@ export function ScoresPage() {
         examId: examFilter || undefined,
         status: statusFilter,
         search,
+        sortBy,
       });
       setAttempts(res.data);
       setTotal(res.total);
     } finally {
       setLoading(false);
     }
-  }, [page, examFilter, statusFilter, search]);
+  }, [page, pageSize, examFilter, statusFilter, search, sortBy]);
 
   useEffect(() => {
     void loadAttempts();
@@ -186,10 +189,30 @@ export function ScoresPage() {
   const selectedExamTitle =
     exams.find((e) => e.id === examFilter)?.title ?? "Semua Ujian";
 
+  const handleExportScores = async () => {
+    setExporting(true);
+    try {
+      const allRes = await cbtService.listAttempts({
+        page: 1,
+        pageSize: 5000,
+        examId: examFilter || undefined,
+        status: statusFilter,
+        search,
+        sortBy,
+      });
+      exportScoresToExcel(selectedExamTitle, allRes.data);
+      showToast(`${allRes.data.length} rekap nilai berhasil diexport.`, "success");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Gagal mengexport nilai.", "danger");
+    } finally {
+      setExporting(false);
+    }
+  };
+
   return (
     <div className="space-y-5">
-      <div className="mac-window p-4 flex flex-col lg:flex-row lg:items-end justify-between gap-3">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-1">
+      <div className="mac-window p-4 flex flex-col gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <TextInput
             label="Cari Peserta"
             placeholder="NIS atau nama..."
@@ -229,17 +252,35 @@ export function ScoresPage() {
               { value: "disqualified", label: "Diskualifikasi" },
             ]}
           />
+          <Select
+            label="Urutkan"
+            size="sm"
+            value={sortBy}
+            onChange={(e) => {
+              setPage(1);
+              setSortBy(e.target.value as AttemptSortBy);
+            }}
+            options={[
+              { value: "submitted_desc", label: "Terbaru Submit" },
+              { value: "score_desc", label: "Nilai Tertinggi" },
+              { value: "score_asc", label: "Nilai Terendah" },
+              { value: "violations_desc", label: "Pelanggaran Terbanyak" },
+            ]}
+          />
         </div>
 
-        <Button
-          size="sm"
-          variant="secondary"
-          disabled={attempts.length === 0}
-          onClick={() => exportScoresToExcel(selectedExamTitle, attempts)}
-          icon={<FileSpreadsheet className="w-4 h-4" />}
-        >
-          Export Excel
-        </Button>
+        <div className="flex justify-end">
+          <Button
+            size="sm"
+            variant="secondary"
+            loading={exporting}
+            disabled={total === 0}
+            onClick={() => void handleExportScores()}
+            icon={<FileSpreadsheet className="w-4 h-4" />}
+          >
+            Export Excel
+          </Button>
+        </div>
       </div>
 
       <DataTable
@@ -249,8 +290,13 @@ export function ScoresPage() {
         loading={loading}
         page={page}
         pageSize={pageSize}
+        pageSizeOptions={[10, 20, 50, 100]}
         totalCount={total}
         onPageChange={setPage}
+        onPageSizeChange={(next) => {
+          setPage(1);
+          setPageSize(next);
+        }}
         emptyTitle="Belum ada data nilai"
         emptyDescription="Nilai peserta akan muncul setelah siswa memulai atau mengumpulkan ujian."
       />

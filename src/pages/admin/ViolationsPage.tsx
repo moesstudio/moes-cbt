@@ -20,7 +20,7 @@ export function ViolationsPage() {
   const [examFilter, setExamFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
   const [page, setPage] = useState(1);
-  const pageSize = 25;
+  const [pageSize, setPageSize] = useState(25);
 
   const [violations, setViolations] = useState<Violation[]>([]);
   const [total, setTotal] = useState(0);
@@ -45,7 +45,7 @@ export function ViolationsPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, examFilter, typeFilter]);
+  }, [page, pageSize, examFilter, typeFilter]);
 
   useEffect(() => {
     void loadViolations();
@@ -169,8 +169,13 @@ export function ViolationsPage() {
         loading={loading}
         page={page}
         pageSize={pageSize}
+        pageSizeOptions={[10, 25, 50, 100]}
         totalCount={total}
         onPageChange={setPage}
+        onPageSizeChange={(next) => {
+          setPage(1);
+          setPageSize(next);
+        }}
         emptyTitle="Log pelanggaran bersih"
         emptyDescription="Belum ada pelanggaran anti-nyontek yang tercatat."
       />

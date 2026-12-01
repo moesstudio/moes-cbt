@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
-import { Printer, Search } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { ChevronLeft, ChevronRight, Printer, Search } from "lucide-react";
 import { useApp } from "../../context/AppContext";
-import { cbtService } from "../../services/cbtService";
+import { cbtService, type StudentSortBy } from "../../services/cbtService";
 import type { StudentCard } from "../../types/cbt";
 import { Button, Select, TextInput } from "../../components/ui";
 
@@ -13,6 +13,9 @@ export function CardsPage() {
   const [classFilter, setClassFilter] = useState("");
   const [roomFilter, setRoomFilter] = useState("");
   const [search, setSearch] = useState("");
+  const [sortBy, setSortBy] = useState<StudentSortBy>("class_asc");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
   const [loading, setLoading] = useState(true);
 
   const loadMeta = useCallback(async () => {
@@ -43,15 +46,52 @@ export function CardsPage() {
     void loadCards();
   }, [loadCards]);
 
+  const sortedCards = useMemo(() => {
+    const list = [...cards];
+    list.sort((a, b) => {
+      switch (sortBy) {
+        case "name_asc":
+          return a.full_name.localeCompare(b.full_name) || a.nis.localeCompare(b.nis);
+        case "name_desc":
+          return b.full_name.localeCompare(a.full_name) || a.nis.localeCompare(b.nis);
+        case "nis_asc":
+          return a.nis.localeCompare(b.nis, undefined, { numeric: true });
+        case "nis_desc":
+          return b.nis.localeCompare(a.nis, undefined, { numeric: true });
+        case "room_asc":
+          return (
+            (a.exam_room || "zzz").localeCompare(b.exam_room || "zzz") ||
+            a.full_name.localeCompare(b.full_name)
+          );
+        case "class_asc":
+        default:
+          return a.class_name.localeCompare(b.class_name) || a.full_name.localeCompare(b.full_name);
+      }
+    });
+    return list;
+  }, [cards, sortBy]);
+
+  const totalPages = pageSize > 0 ? Math.max(1, Math.ceil(sortedCards.length / pageSize)) : 1;
+  const currentPage = Math.min(page, totalPages);
+  const visibleCards =
+    pageSize > 0
+      ? sortedCards.slice((currentPage - 1) * pageSize, currentPage * pageSize)
+      : sortedCards;
+  const startItem = sortedCards.length === 0 ? 0 : pageSize > 0 ? (currentPage - 1) * pageSize + 1 : 1;
+  const endItem = pageSize > 0 ? Math.min(sortedCards.length, currentPage * pageSize) : sortedCards.length;
+
   return (
     <div className="space-y-6">
-      <div className="mac-window p-4 flex flex-col lg:flex-row lg:items-end justify-between gap-3 no-print">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-1">
+      <div className="mac-window p-4 flex flex-col gap-3 no-print">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           <TextInput
             label="Cari Siswa"
             placeholder="NIS atau nama..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setPage(1);
+              setSearch(e.target.value);
+            }}
             leftIcon={<Search className="w-4 h-4" />}
             size="sm"
           />
@@ -59,7 +99,10 @@ export function CardsPage() {
             label="Kelas"
             size="sm"
             value={classFilter}
-            onChange={(e) => setClassFilter(e.target.value)}
+            onChange={(e) => {
+              setPage(1);
+              setClassFilter(e.target.value);
+            }}
             options={[
               { value: "", label: "Semua Kelas" },
               ...classes.map((c) => ({ value: c, label: c })),
@@ -69,35 +112,78 @@ export function CardsPage() {
             label="Ruang"
             size="sm"
             value={roomFilter}
-            onChange={(e) => setRoomFilter(e.target.value)}
+            onChange={(e) => {
+              setPage(1);
+              setRoomFilter(e.target.value);
+            }}
             options={[
               { value: "", label: "Semua Ruang" },
               ...rooms.map((r) => ({ value: r, label: r })),
             ]}
           />
+          <Select
+            label="Urutkan"
+            size="sm"
+            value={sortBy}
+            onChange={(e) => {
+              setPage(1);
+              setSortBy(e.target.value as StudentSortBy);
+            }}
+            options={[
+              { value: "class_asc", label: "Kelas & Nama A–Z" },
+              { value: "name_asc", label: "Nama Lengkap A–Z" },
+              { value: "name_desc", label: "Nama Lengkap Z–A" },
+              { value: "nis_asc", label: "NIS Terkecil" },
+              { value: "nis_desc", label: "NIS Terbesar" },
+              { value: "room_asc", label: "Ruang Ujian A–Z" },
+            ]}
+          />
+          <Select
+            label="Tampilkan"
+            size="sm"
+            value={String(pageSize)}
+            onChange={(e) => {
+              setPage(1);
+              setPageSize(Number(e.target.value));
+            }}
+            options={[
+              { value: "10", label: "10 kartu / halaman" },
+              { value: "20", label: "20 kartu / halaman" },
+              { value: "50", label: "50 kartu / halaman" },
+              { value: "100", label: "100 kartu / halaman" },
+              { value: "0", label: "Semua kartu" },
+            ]}
+          />
         </div>
 
-        <Button
-          size="sm"
-          onClick={() => window.print()}
-          disabled={cards.length === 0}
-          icon={<Printer className="w-4 h-4" />}
-        >
-          Cetak Kartu Peserta (A4)
-        </Button>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-text-muted">
+          <span className="mac-tabular">
+            Menampilkan <strong className="text-text">{startItem}–{endItem}</strong> dari{" "}
+            <strong className="text-text">{sortedCards.length}</strong> kartu peserta
+          </span>
+          <Button
+            size="sm"
+            onClick={() => window.print()}
+            disabled={sortedCards.length === 0}
+            icon={<Printer className="w-4 h-4" />}
+          >
+            Cetak Kartu Peserta (A4)
+          </Button>
+        </div>
       </div>
 
       {loading ? (
         <div className="mac-window p-10 text-center text-sm text-text-muted">
           Memuat kartu peserta...
         </div>
-      ) : cards.length === 0 ? (
+      ) : sortedCards.length === 0 ? (
         <div className="mac-window p-10 text-center text-sm text-text-muted">
           Tidak ada kartu peserta yang cocok dengan filter.
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 print:grid-cols-2 print:gap-3">
-          {cards.map((c) => (
+        <>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 print:grid-cols-2 print:gap-3">
+            {visibleCards.map((c) => (
             <article
               key={c.id}
               className="mac-window p-4 border border-border space-y-3 break-inside-avoid print:rounded-none print:shadow-none"
@@ -131,7 +217,37 @@ export function CardsPage() {
               </div>
             </article>
           ))}
-        </div>
+          </div>
+
+          {pageSize > 0 && totalPages > 1 && (
+            <div className="mac-window px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-text-muted no-print">
+              <span className="mac-tabular">
+                Halaman <strong className="text-text">{currentPage}</strong> dari{" "}
+                <strong className="text-text">{totalPages}</strong>
+              </span>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={currentPage <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  icon={<ChevronLeft className="w-3.5 h-3.5" />}
+                >
+                  Sebelumnya
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={currentPage >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                >
+                  Berikutnya
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </Button>
+              </div>
+            </div>
+          )}
+        </>
       )}
     </div>
   );

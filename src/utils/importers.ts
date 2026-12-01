@@ -20,7 +20,26 @@ export interface ImportedStudentRow {
 
 export type ImportedQuestionInput = Omit<Question, "id" | "exam_id" | "created_at">;
 
-export async function parseExcelStudents(file: File): Promise<ImportedStudentRow[]> {
+export function generateRandomPin(length = 6): string {
+  const digits = "0123456789";
+  const bytes = new Uint8Array(length);
+  if (typeof crypto !== "undefined" && crypto.getRandomValues) {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  }
+  let out = String((bytes[0] % 9) + 1);
+  for (let i = 1; i < length; i++) {
+    out += digits[bytes[i] % 10];
+  }
+  return out;
+}
+
+export async function parseExcelStudents(
+  file: File,
+  options?: { autoGeneratePin?: boolean }
+): Promise<ImportedStudentRow[]> {
+  const autoGeneratePin = options?.autoGeneratePin ?? true;
   const buf = await file.arrayBuffer();
   const wb = XLSX.read(buf, { type: "array" });
   const sheet = wb.Sheets[wb.SheetNames[0]];
@@ -38,7 +57,13 @@ export async function parseExcelStudents(file: File): Promise<ImportedStudentRow
     const fullName = norm["nama"] || norm["nama lengkap"] || norm["full_name"] || "";
     const className = norm["kelas"] || norm["class"] || norm["class_name"] || "";
     const examRoom = norm["ruang"] || norm["ruang ujian"] || norm["exam_room"] || "";
-    const pin = norm["pin"] || norm["password"] || norm["kode akses"] || "123456";
+    const rawPin = norm["pin"] || norm["password"] || norm["kode akses"] || "";
+    const pin =
+      !rawPin || ["auto", "acak", "random"].includes(rawPin.toLowerCase())
+        ? autoGeneratePin
+          ? generateRandomPin(6)
+          : "123456"
+        : rawPin;
     const activeRaw = (norm["aktif"] || norm["status"] || "ya").toLowerCase();
     const isActive = !["tidak", "nonaktif", "false", "0", "no"].includes(activeRaw);
 
@@ -56,30 +81,140 @@ export async function parseExcelStudents(file: File): Promise<ImportedStudentRow
   return result;
 }
 
-export function downloadStudentTemplateExcel(): void {
+function buildStudentTemplateSheets(): {
+  templateSheet: XLSX.WorkSheet;
+  guideSheet: XLSX.WorkSheet;
+} {
   const rows = [
-    { NIS: "2026101", "Nama Lengkap": "Contoh Siswa Pertama", Kelas: "XII IPA 1", Ruang: "Ruang 01", PIN: "123456", Aktif: "Ya" },
-    { NIS: "2026102", "Nama Lengkap": "Contoh Siswa Kedua", Kelas: "XII IPA 2", Ruang: "Ruang 02", PIN: "654321", Aktif: "Ya" },
+    {
+      NIS: "2026101",
+      "Nama Lengkap": "Contoh Siswa Pertama",
+      Kelas: "XII IPA 1",
+      Ruang: "Ruang 01",
+      PIN: generateRandomPin(6),
+      Aktif: "Ya",
+    },
+    {
+      NIS: "2026102",
+      "Nama Lengkap": "Contoh Siswa Kedua",
+      Kelas: "XII IPA 2",
+      Ruang: "Ruang 02",
+      PIN: generateRandomPin(6),
+      Aktif: "Ya",
+    },
   ];
-  const ws = XLSX.utils.json_to_sheet(rows);
+  const templateSheet = XLSX.utils.json_to_sheet(rows);
+  for (let rowNum = 4; rowNum <= 103; rowNum++) {
+    templateSheet[`E${rowNum}`] = {
+      t: "s",
+      f: `IF(A${rowNum}="","",TEXT(RANDBETWEEN(100000,999999),"000000"))`,
+      v: "",
+    };
+    templateSheet[`F${rowNum}`] = {
+      t: "s",
+      f: `IF(A${rowNum}="","","Ya")`,
+      v: "",
+    };
+  }
+  templateSheet["!ref"] = "A1:F103";
+  templateSheet["!cols"] = [
+    { wch: 16 },
+    { wch: 30 },
+    { wch: 14 },
+    { wch: 14 },
+    { wch: 14 },
+    { wch: 10 },
+  ];
+
+  const guideRows = [
+    {
+      Kolom: "NIS",
+      Wajib: "Ya",
+      Keterangan: "Nomor Induk Siswa unik. Digunakan sebagai ID login peserta.",
+    },
+    {
+      Kolom: "Nama Lengkap",
+      Wajib: "Ya",
+      Keterangan: "Nama lengkap peserta ujian sesuai daftar hadir.",
+    },
+    {
+      Kolom: "Kelas",
+      Wajib: "Ya",
+      Keterangan: "Nama kelas peserta (contoh: XII IPA 1).",
+    },
+    {
+      Kolom: "Ruang",
+      Wajib: "Opsional",
+      Keterangan: "Nama ruang ujian (contoh: Ruang 01 / Lab Komputer A).",
+    },
+    {
+      Kolom: "PIN",
+      Wajib: "Otomatis / Opsional",
+      Keterangan:
+        "Baris 4–103 berisi rumus pembuat PIN 6 digit otomatis saat NIS diisi (salin lalu Paste Values di Excel agar PIN tidak berubah lagi), atau isi AUTO / kosongkan agar Moes CBT membuat PIN acak 6 digit saat import.",
+    },
+    {
+      Kolom: "Aktif",
+      Wajib: "Opsional",
+      Keterangan: "Isi Ya atau Tidak (default: Ya).",
+    },
+  ];
+  const guideSheet = XLSX.utils.json_to_sheet(guideRows);
+  guideSheet["!cols"] = [{ wch: 18 }, { wch: 20 }, { wch: 80 }];
+
+  return { templateSheet, guideSheet };
+}
+
+export function downloadStudentTemplateExcel(): void {
+  const { templateSheet, guideSheet } = buildStudentTemplateSheets();
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, "Template Siswa");
+  XLSX.utils.book_append_sheet(wb, templateSheet, "Template Siswa");
+  XLSX.utils.book_append_sheet(wb, guideSheet, "Panduan & PIN");
   XLSX.writeFile(wb, "template-siswa-moes-cbt.xlsx");
 }
 
-export function exportStudentsToExcel(students: Student[]): void {
-  const rows = students.map((s, idx) => ({
-    No: idx + 1,
-    NIS: s.nis,
-    "Nama Lengkap": s.full_name,
-    Kelas: s.class_name,
-    Ruang: s.exam_room || "-",
-    Status: s.is_active ? "Aktif" : "Nonaktif",
-    "Status Perangkat": s.active_session_token ? "Terkunci di Perangkat" : "Bebas",
-  }));
+export function exportStudentsToExcel(students: (Student & { pin?: string })[]): void {
+  const rows =
+    students.length > 0
+      ? students.map((s) => ({
+          NIS: s.nis,
+          "Nama Lengkap": s.full_name,
+          Kelas: s.class_name,
+          Ruang: s.exam_room || "",
+          PIN: s.pin ?? "",
+          Aktif: s.is_active ? "Ya" : "Tidak",
+          "Status Perangkat": s.active_session_token ? "Terkunci di Perangkat" : "Bebas",
+        }))
+      : [
+          {
+            NIS: "",
+            "Nama Lengkap": "",
+            Kelas: "",
+            Ruang: "",
+            PIN: "",
+            Aktif: "",
+            "Status Perangkat": "",
+          },
+        ];
   const ws = XLSX.utils.json_to_sheet(rows);
+  if (students.length === 0) {
+    ws["!ref"] = "A1:G1";
+  }
+  ws["!cols"] = [
+    { wch: 16 },
+    { wch: 30 },
+    { wch: 14 },
+    { wch: 14 },
+    { wch: 12 },
+    { wch: 10 },
+    { wch: 22 },
+  ];
+
+  const { templateSheet, guideSheet } = buildStudentTemplateSheets();
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "Daftar Siswa");
+  XLSX.utils.book_append_sheet(wb, templateSheet, "Template Import & PIN");
+  XLSX.utils.book_append_sheet(wb, guideSheet, "Panduan & PIN");
   XLSX.writeFile(wb, "daftar-siswa-moes-cbt.xlsx");
 }
 
@@ -356,4 +491,265 @@ export async function parseDocxQuestions(
 
   pushCurrent();
   return questions;
+}
+
+function buildQuestionTemplateSheets(): {
+  templateSheet: XLSX.WorkSheet;
+  guideSheet: XLSX.WorkSheet;
+} {
+  const examples = [
+    {
+      Soal: "Tentukan nilai $x$ yang memenuhi persamaan linear $2x + 5 = 15$!",
+      Tipe: "single_choice",
+      A: "3",
+      B: "4",
+      C: "5",
+      D: "6",
+      E: "7",
+      Kunci: "C",
+      Bobot: 10,
+    },
+    {
+      Soal: "Manakah di antara bilangan berikut yang merupakan bilangan prima? (Pilih lebih dari satu)",
+      Tipe: "multiple_choice",
+      A: "2",
+      B: "4",
+      C: "7",
+      D: "9",
+      E: "11",
+      Kunci: "A, C, E",
+      Bobot: 15,
+    },
+    {
+      Soal: "Apa ibu kota Republik Indonesia yang sah secara konstitusional saat ini? (Tuliskan singkat)",
+      Tipe: "short_answer",
+      A: "",
+      B: "",
+      C: "",
+      D: "",
+      E: "",
+      Kunci: "Jakarta",
+      Bobot: 10,
+    },
+    {
+      Soal: "Jelaskan secara singkat perbedaan antara sel tumbuhan dan sel hewan!",
+      Tipe: "essay",
+      A: "",
+      B: "",
+      C: "",
+      D: "",
+      E: "",
+      Kunci: "",
+      Bobot: 20,
+    },
+    {
+      Soal: "Kerjakan pembuktian integral berikut pada lembar jawaban kertas yang telah disediakan:\n$$\\int_{0}^{2} (3x^2 + 2x)\\,dx$$",
+      Tipe: "essay_no_input",
+      A: "",
+      B: "",
+      C: "",
+      D: "",
+      E: "",
+      Kunci: "",
+      Bobot: 25,
+    },
+  ];
+
+  const templateSheet = XLSX.utils.json_to_sheet(examples);
+  templateSheet["!cols"] = [
+    { wch: 48 },
+    { wch: 16 },
+    { wch: 18 },
+    { wch: 18 },
+    { wch: 18 },
+    { wch: 18 },
+    { wch: 18 },
+    { wch: 14 },
+    { wch: 10 },
+  ];
+
+  const guideRows = [
+    {
+      Kolom: "Soal",
+      Nilai: "Wajib diisi",
+      Keterangan: "Teks soal. Mendukung rumus KaTeX ($...$ atau $$...$$), Arab RTL, dan Aksara Jawa.",
+    },
+    {
+      Kolom: "Tipe",
+      Nilai: "single_choice | multiple_choice | short_answer | essay | essay_no_input",
+      Keterangan:
+        "Bisa juga memakai istilah: PG Kompleks, Isian Singkat, Uraian, atau Uraian Kertas.",
+    },
+    {
+      Kolom: "A - E",
+      Nilai: "Opsional",
+      Keterangan: "Pilihan jawaban untuk single_choice & multiple_choice.",
+    },
+    {
+      Kolom: "Kunci",
+      Nilai: "A / A, C / teks",
+      Keterangan: "Huruf tunggal untuk PG, dipisah koma untuk PG Kompleks, teks tepat untuk Isian.",
+    },
+    {
+      Kolom: "Bobot",
+      Nilai: "Angka > 0",
+      Keterangan: "Bobot penilaian per butir soal (default: 1).",
+    },
+  ];
+  const guideSheet = XLSX.utils.json_to_sheet(guideRows);
+  guideSheet["!cols"] = [{ wch: 14 }, { wch: 42 }, { wch: 64 }];
+
+  return { templateSheet, guideSheet };
+}
+
+export function downloadQuestionTemplateExcel(): void {
+  const { templateSheet, guideSheet } = buildQuestionTemplateSheets();
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, templateSheet, "Template Soal");
+  XLSX.utils.book_append_sheet(wb, guideSheet, "Panduan Pengisian");
+  XLSX.writeFile(wb, "template-soal-moes-cbt.xlsx");
+}
+
+export function exportQuestionsToExcel(examTitle: string, questions: Question[]): void {
+  const rows =
+    questions.length > 0
+      ? questions.map((q) => ({
+          Soal: q.question_text,
+          Tipe: q.question_type,
+          A: q.option_a,
+          B: q.option_b,
+          C: q.option_c,
+          D: q.option_d,
+          E: q.option_e,
+          Kunci: q.correct_option,
+          Bobot: q.weight,
+        }))
+      : [
+          {
+            Soal: "",
+            Tipe: "",
+            A: "",
+            B: "",
+            C: "",
+            D: "",
+            E: "",
+            Kunci: "",
+            Bobot: "",
+          },
+        ];
+
+  const ws = XLSX.utils.json_to_sheet(rows);
+  if (questions.length === 0) {
+    ws["!ref"] = "A1:I1";
+  }
+  ws["!cols"] = [
+    { wch: 48 },
+    { wch: 16 },
+    { wch: 18 },
+    { wch: 18 },
+    { wch: 18 },
+    { wch: 18 },
+    { wch: 18 },
+    { wch: 14 },
+    { wch: 10 },
+  ];
+
+  const { templateSheet, guideSheet } = buildQuestionTemplateSheets();
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Bank Soal");
+  XLSX.utils.book_append_sheet(wb, templateSheet, "Template Soal");
+  XLSX.utils.book_append_sheet(wb, guideSheet, "Panduan Pengisian");
+
+  const slug = examTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "ujian";
+  XLSX.writeFile(wb, `soal-${slug}.xlsx`);
+}
+
+function escapeXmlText(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+export async function downloadQuestionTemplateDocx(): Promise<void> {
+  const lines = [
+    "TEMPLATE IMPORT SOAL MOES CBT (.DOCX)",
+    "Petunjuk: Setiap nomor soal diawali angka + titik (1.), diikuti opsi A.-E., KUNCI:, BOBOT:, dan TIPE:. Anda juga dapat menempelkan gambar langsung di bawah pertanyaan atau opsi.",
+    "",
+    "1. Tentukan hasil dari $2x + 5 = 15$!",
+    "A. 3",
+    "B. 4",
+    "C. 5",
+    "D. 6",
+    "E. 7",
+    "KUNCI: C",
+    "BOBOT: 10",
+    "TIPE: single_choice",
+    "",
+    "2. Pilih seluruh bilangan prima di bawah ini:",
+    "A. 2",
+    "B. 4",
+    "C. 5",
+    "D. 9",
+    "E. 11",
+    "KUNCI: A, C, E",
+    "BOBOT: 15",
+    "TIPE: multiple_choice",
+    "",
+    "3. Tuliskan simbol kimia untuk air!",
+    "KUNCI: H2O",
+    "BOBOT: 10",
+    "TIPE: short_answer",
+    "",
+    "4. Jelaskan proses fotosintesis pada tumbuhan hijau secara singkat!",
+    "BOBOT: 20",
+    "TIPE: essay",
+  ];
+
+  const paragraphsXml = lines
+    .map((line) =>
+      line
+        ? `<w:p><w:r><w:t xml:space="preserve">${escapeXmlText(line)}</w:t></w:r></w:p>`
+        : "<w:p/>"
+    )
+    .join("");
+
+  const documentXml =
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+    `<w:body>${paragraphsXml}<w:sectPr/></w:body></w:document>`;
+
+  const contentTypesXml =
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+    '<Default Extension="xml" ContentType="application/xml"/>' +
+    '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
+    "</Types>";
+
+  const relsXml =
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>' +
+    "</Relationships>";
+
+  const zip = new JSZip();
+  zip.file("[Content_Types].xml", contentTypesXml);
+  zip.file("_rels/.rels", relsXml);
+  zip.file("word/document.xml", documentXml);
+
+  const blob = await zip.generateAsync({
+    type: "blob",
+    mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "template-soal-moes-cbt.docx";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

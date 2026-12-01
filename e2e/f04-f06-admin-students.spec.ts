@@ -115,4 +115,48 @@ test.describe("F04-F06 Admin Device Reset, Settings, Students, Rooms & Cards", (
 
     assertNoErrors();
   });
+
+  test("Student sort, per-page selector, and template/PIN controls work cleanly", async ({
+    page,
+  }) => {
+    const assertNoErrors = attachErrorGuards(page);
+
+    await loginAsStaff(page, "admin@moescbt.local", "admin123");
+    await page.getByRole("button", { name: "Daftar Siswa" }).click();
+
+    // Sort Nama Lengkap Z–A
+    await page.getByLabel("Urutkan").selectOption("name_desc");
+    await page.waitForTimeout(150);
+    const firstRowTextDesc = await page.locator("tbody tr").first().innerText();
+
+    // Sort Nama Lengkap A–Z
+    await page.getByLabel("Urutkan").selectOption("name_asc");
+    await page.waitForTimeout(150);
+    const firstRowTextAsc = await page.locator("tbody tr").first().innerText();
+    expect(firstRowTextDesc).not.toBe(firstRowTextAsc);
+
+    // Change page size
+    await page.getByLabel("Jumlah data per halaman").selectOption("50");
+    await expect(page.getByLabel("Jumlah data per halaman")).toHaveValue("50");
+
+    // Blanko / Template button is available in toolbar
+    await expect(page.getByRole("button", { name: "Blanko / Template" })).toBeVisible();
+
+    // Import Excel modal exposes auto-PIN generator option + template download
+    await page.getByRole("button", { name: "Import Excel" }).click();
+    await expect(
+      page.getByText(/Buat PIN acak 6 digit otomatis/i)
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: /Download Blanko & Template/i })
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Tutup jendela dialog" }).click();
+
+    // Kartu Peserta exposes Urutkan & Tampilkan
+    await page.getByRole("button", { name: "Kartu Peserta" }).click();
+    await page.getByLabel("Urutkan").selectOption("nis_desc");
+    await page.getByLabel("Tampilkan").selectOption("10");
+
+    assertNoErrors();
+  });
 });

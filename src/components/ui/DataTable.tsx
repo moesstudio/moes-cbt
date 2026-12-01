@@ -19,8 +19,10 @@ export interface DataTableProps<T> {
   compact?: boolean;
   page?: number;
   pageSize?: number;
+  pageSizeOptions?: number[];
   totalCount?: number;
   onPageChange?: (nextPage: number) => void;
+  onPageSizeChange?: (nextPageSize: number) => void;
 }
 
 export function DataTable<T>({
@@ -33,11 +35,15 @@ export function DataTable<T>({
   compact = false,
   page = 1,
   pageSize = 25,
+  pageSizeOptions = [10, 20, 50, 100],
   totalCount,
   onPageChange,
+  onPageSizeChange,
 }: DataTableProps<T>) {
   const total = totalCount ?? data.length;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const startItem = total === 0 ? 0 : (page - 1) * pageSize + 1;
+  const endItem = Math.min(total, page * pageSize);
   const cellPad = compact ? "px-3.5 py-2.5" : "px-4 py-3";
 
   return (
@@ -110,10 +116,40 @@ export function DataTable<T>({
 
       {onPageChange && (
         <div className="px-4 py-3 border-t border-border bg-surface-subtle/40 flex flex-wrap items-center justify-between gap-3 text-xs text-text-muted">
-          <span className="mac-tabular">
-            Menampilkan halaman <strong className="text-text">{page}</strong> dari{" "}
-            <strong className="text-text">{totalPages}</strong> ({total} total data)
-          </span>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="mac-tabular">
+              {total > 0 ? (
+                <>
+                  Menampilkan{" "}
+                  <strong className="text-text">
+                    {startItem}–{endItem}
+                  </strong>{" "}
+                  dari <strong className="text-text">{total}</strong> data • Hal.{" "}
+                  <strong className="text-text">{page}</strong>/{totalPages}
+                </>
+              ) : (
+                "0 data ditemukan"
+              )}
+            </span>
+            {onPageSizeChange && (
+              <label className="inline-flex items-center gap-1.5">
+                <span>Tampilkan:</span>
+                <select
+                  aria-label="Jumlah data per halaman"
+                  value={pageSize}
+                  disabled={loading}
+                  onChange={(e) => onPageSizeChange(Number(e.target.value))}
+                  className="h-7 px-2 rounded-sm bg-surface border border-border-input text-xs text-text font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                >
+                  {pageSizeOptions.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt} / halaman
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
           <div className="flex items-center gap-1.5">
             <Button
               variant="secondary"
