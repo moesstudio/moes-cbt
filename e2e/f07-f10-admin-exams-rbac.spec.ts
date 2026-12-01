@@ -165,4 +165,39 @@ test.describe("F07-F10 Admin Exams, Grading, Analysis, Reports & Operator RBAC",
 
     assertNoErrors();
   });
+
+  test("Exam modal validates schedule and supports Target Kelas quick chips", async ({
+    page,
+  }) => {
+    const assertNoErrors = attachErrorGuards(page);
+
+    await loginAsStaff(page, "admin@moescbt.local", "admin123");
+    await page.getByRole("button", { name: "Ujian & Soal" }).click();
+
+    await page.getByRole("button", { name: "Buat Ujian Baru" }).click();
+    await page.getByLabel("Judul Ujian").fill("Ujian Terjadwal E2E");
+    await page.getByLabel("Mata Pelajaran").fill("Fisika");
+
+    // Toggle quick class chip
+    await page.getByRole("button", { name: "XII IPA 1" }).click();
+    await expect(page.getByLabel("Target Kelas")).toHaveValue("XII IPA 1");
+
+    // Invalid schedule (end <= start) rejected
+    await page.getByLabel("Jadwal Mulai (Opsional)").fill("2026-12-10T09:00");
+    await page.getByLabel("Jadwal Selesai (Opsional)").fill("2026-12-10T08:00");
+    await page.getByRole("button", { name: "Simpan Ujian" }).click();
+    await expect(
+      page.getByText("Jadwal selesai harus lebih besar dari jadwal mulai.")
+    ).toBeVisible();
+
+    // Valid schedule saves and appears in list
+    await page.getByLabel("Jadwal Selesai (Opsional)").fill("2026-12-10T11:00");
+    await page.getByRole("button", { name: "Simpan Ujian" }).click();
+
+    const row = page.locator("tr", { hasText: "Ujian Terjadwal E2E" });
+    await expect(row).toBeVisible();
+    await expect(row).toContainText("Kelas: XII IPA 1");
+
+    assertNoErrors();
+  });
 });

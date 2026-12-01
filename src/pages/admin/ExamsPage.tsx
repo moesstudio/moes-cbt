@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { BookOpen, Copy, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { BookOpen, CalendarClock, Copy, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useApp } from "../../context/AppContext";
 import { cbtService } from "../../services/cbtService";
 import type { Exam, ExamStatus } from "../../types/cbt";
@@ -25,12 +25,43 @@ function generateToken(): string {
   return out;
 }
 
+function toDateTimeLocalInput(iso: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function fromDateTimeLocalInput(val: string): string | null {
+  const clean = val.trim();
+  if (!clean) return null;
+  const d = new Date(clean);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toISOString();
+}
+
+function formatScheduleLabel(startAt: string | null, endAt: string | null): string {
+  const fmt = (iso: string) =>
+    new Date(iso).toLocaleString("id-ID", {
+      day: "2-digit",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  if (startAt && endAt) return `${fmt(startAt)} – ${fmt(endAt)}`;
+  if (startAt) return `Mulai ${fmt(startAt)}`;
+  if (endAt) return `Batas ${fmt(endAt)}`;
+  return "";
+}
+
 export function ExamsPage() {
   const navigate = useNavigate();
   const { staffSession, showToast } = useApp();
   const isAdmin = staffSession?.user.role === "admin";
 
   const [exams, setExams] = useState<Exam[]>([]);
+  const [availableClasses, setAvailableClasses] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Exam | null>(null);
@@ -50,11 +81,18 @@ export function ExamsPage() {
   const [shuffleOptions, setShuffleOptions] = useState(true);
   const [maxViolations, setMaxViolations] = useState("3");
   const [showResult, setShowResult] = useState(true);
+  const [startAt, setStartAt] = useState("");
+  const [endAt, setEndAt] = useState("");
 
   const loadExams = useCallback(async () => {
     setLoading(true);
     try {
-      setExams(await cbtService.listExams());
+      const [examList, meta] = await Promise.all([
+        cbtService.listExams(),
+        cbtService.listDistinctClassesAndRooms().catch(() => ({ classes: [], rooms: [] })),
+      ]);
+      setExams(examList);
+      setAvailableClasses(meta.classes);
     } finally {
       setLoading(false);
     }
@@ -86,6 +124,8 @@ export function ExamsPage() {
     setShuffleOptions(true);
     setMaxViolations("3");
     setShowResult(true);
+    setStartAt("");
+    setEndAt("");
     setFormOpen(true);
   };
 
@@ -103,7 +143,38 @@ export function ExamsPage() {
     setShuffleOptions(ex.shuffle_options);
     setMaxViolations(String(ex.max_violations));
     setShowResult(ex.show_result);
+    setStartAt(toDateTimeLocalInput(ex.start_at));
+    setEndAt(toDateTimeLocalInput(ex.end_at));
     setFormOpen(true);
+  };
+
+  const handleCopyToken = async (value: string) => {
+    const clean = value.trim().toUpperCase();
+    if (!clean) return;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(clean);
+      }
+      showToast(`Token ${clean} berhasil disalin.`, "success");
+    } catch {
+      showToast(`Token ujian: ${clean}`, "info");
+    }
+  };
+
+  const toggleTargetClassChip = (cls: string) => {
+    if (cls === "Semua") {
+      setTargetClass("Semua");
+      return;
+    }
+    const current = targetClass
+      .split(",")
+      .map((s) => s.trim())
+      .filter((s) => s && s.toLowerCase() !== "semua");
+    const exists = current.some((c) => c.toLowerCase() === cls.toLowerCase());
+    const next = exists
+      ? current.filter((c) => c.toLowerCase() !== cls.toLowerCase())
+      : [...current, cls];
+    setTargetClass(next.length > 0 ? next.join(", ") : "Semua");
   };
 
   const handleSave = async () => {
@@ -111,6 +182,17 @@ export function ExamsPage() {
       showToast("Judul ujian dan mata pelajaran wajib diisi.", "warning");
       return;
     }
+    const parsedStart = fromDateTimeLocalInput(startAt);
+    const parsedEnd = fromDateTimeLocalInput(endAt);
+    if (
+      parsedStart &&
+      parsedEnd &&
+      new Date(parsedEnd).getTime() <= new Date(parsedStart).getTime()
+    ) {
+      showToast("Jadwal selesai harus lebih besar dari jadwal mulai.", "warning");
+      return;
+    }
+
     setSaving(true);
     try {
       await cbtService.upsertExam(
@@ -128,8 +210,8 @@ export function ExamsPage() {
           shuffle_options: shuffleOptions,
           max_violations: Math.max(1, Number(maxViolations) || 3),
           show_result: showResult,
-          start_at: editing?.start_at ?? null,
-          end_at: editing?.end_at ?? null,
+          start_at: parsedStart,
+          end_at: parsedEnd,
         },
         staffSession.user.id
       );
@@ -168,23 +250,39 @@ export function ExamsPage() {
     {
       key: "title",
       header: "Paket Ujian",
-      render: (ex) => (
-        <div>
-          <p className="font-semibold text-text">{ex.title}</p>
-          <p className="text-xs text-text-muted">
-            {ex.subject} • Kelas: {ex.target_class} • {ex.duration_minutes} mnt
-          </p>
-        </div>
-      ),
+      render: (ex) => {
+        const scheduleLabel = formatScheduleLabel(ex.start_at, ex.end_at);
+        return (
+          <div>
+            <p className="font-semibold text-text">{ex.title}</p>
+            <p className="text-xs text-text-muted">
+              {ex.subject} • Kelas: {ex.target_class} •{" "}
+              {ex.duration_minutes > 0 ? `${ex.duration_minutes} mnt` : "Tanpa batas waktu"}
+            </p>
+            {scheduleLabel && (
+              <p className="text-[11px] text-accent inline-flex items-center gap-1 mt-0.5 mac-tabular">
+                <CalendarClock className="w-3 h-3 shrink-0" aria-hidden="true" />
+                <span>{scheduleLabel}</span>
+              </p>
+            )}
+          </div>
+        );
+      },
     },
     {
       key: "token",
       header: "Token",
       render: (ex) =>
         ex.is_token_active ? (
-          <span className="font-mono font-bold text-xs px-2 py-0.5 rounded-sm bg-surface-subtle border border-border">
-            {ex.token}
-          </span>
+          <button
+            type="button"
+            title={`Salin token ${ex.token}`}
+            onClick={() => void handleCopyToken(ex.token)}
+            className="inline-flex items-center gap-1.5 font-mono font-bold text-xs px-2 py-0.5 rounded-sm bg-surface-subtle border border-border hover:border-accent hover:text-accent transition cursor-pointer"
+          >
+            <span>{ex.token}</span>
+            <Copy className="w-3 h-3 text-text-muted" aria-hidden="true" />
+          </button>
         ) : (
           <span className="text-xs text-text-muted">Tanpa Token</span>
         ),
@@ -295,21 +393,56 @@ export function ExamsPage() {
               onChange={(e) => setTargetClass(e.target.value)}
             />
           </div>
+          {availableClasses.length > 0 && (
+            <div className="space-y-1.5">
+              <span className="text-[11px] font-medium text-text-muted block">
+                Pilih cepat Target Kelas dari data siswa:
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {["Semua", ...availableClasses].map((cls) => {
+                  const selectedTokens = targetClass
+                    .split(",")
+                    .map((s) => s.trim().toLowerCase())
+                    .filter(Boolean);
+                  const active =
+                    cls === "Semua"
+                      ? selectedTokens.length === 0 || selectedTokens.includes("semua")
+                      : selectedTokens.includes(cls.toLowerCase());
+                  return (
+                    <button
+                      key={cls}
+                      type="button"
+                      onClick={() => toggleTargetClassChip(cls)}
+                      className={`px-2.5 py-1 rounded-pill text-[11px] font-medium border transition cursor-pointer ${
+                        active
+                          ? "bg-accent-soft text-accent border-accent/40 font-semibold"
+                          : "bg-surface-subtle text-text-muted border-border hover:text-text"
+                      }`}
+                    >
+                      {cls}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
           <TextInput
             label="Deskripsi Singkat"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
           />
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-start">
             <TextInput
               label="Durasi (Menit)"
               type="number"
+              helperText="0 = tanpa batas waktu"
               value={durationMinutes}
               onChange={(e) => setDurationMinutes(e.target.value)}
             />
             <TextInput
               label="Batas Pelanggaran"
               type="number"
+              helperText="Sebelum auto-diskualifikasi"
               value={maxViolations}
               onChange={(e) => setMaxViolations(e.target.value)}
             />
@@ -319,26 +452,71 @@ export function ExamsPage() {
               onChange={(e) => setStatus(e.target.value as ExamStatus)}
               options={[
                 { value: "draft", label: "Draft (Tersembunyi)" },
-                { value: "active", label: "Aktif (Dapat Dikerjakan)" },
+                { value: "active", label: "Aktif" },
                 { value: "closed", label: "Ditutup" },
               ]}
             />
           </div>
 
+          <div className="space-y-1.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <TextInput
+                label="Jadwal Mulai (Opsional)"
+                type="datetime-local"
+                value={startAt}
+                onChange={(e) => setStartAt(e.target.value)}
+              />
+              <TextInput
+                label="Jadwal Selesai (Opsional)"
+                type="datetime-local"
+                value={endAt}
+                onChange={(e) => setEndAt(e.target.value)}
+              />
+            </div>
+            {(startAt || endAt) && (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStartAt("");
+                    setEndAt("");
+                  }}
+                  className="text-[11px] font-medium text-text-muted hover:text-accent cursor-pointer"
+                >
+                  Kosongkan jadwal (buka manual)
+                </button>
+              </div>
+            )}
+          </div>
+
           <div className="flex flex-col sm:flex-row sm:items-end gap-2">
-            <TextInput
-              label="Token Akses Ujian"
-              value={token}
-              onChange={(e) => setToken(e.target.value.toUpperCase())}
-            />
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => setToken(generateToken())}
-              icon={<RefreshCw className="w-3.5 h-3.5" />}
-            >
-              Acak Token
-            </Button>
+            <div className="flex-1 min-w-0">
+              <TextInput
+                label="Token Akses Ujian"
+                value={token}
+                onChange={(e) => setToken(e.target.value.toUpperCase())}
+              />
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <Button
+                type="button"
+                variant="secondary"
+                className="shrink-0 whitespace-nowrap"
+                onClick={() => void handleCopyToken(token)}
+                icon={<Copy className="w-3.5 h-3.5" />}
+              >
+                Salin
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                className="shrink-0 whitespace-nowrap"
+                onClick={() => setToken(generateToken())}
+                icon={<RefreshCw className="w-3.5 h-3.5" />}
+              >
+                Acak Token
+              </Button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 text-xs">
