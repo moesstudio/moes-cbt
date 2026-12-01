@@ -54,12 +54,12 @@ export function QuestionsPage() {
   const [optD, setOptD] = useState("");
   const [optE, setOptE] = useState("");
   const [correctOption, setCorrectOption] = useState("A");
-  const [weight, setWeight] = useState("10");
   const [saving, setSaving] = useState(false);
 
   const [importMode, setImportMode] = useState<"docx" | "xlsx" | null>(null);
   const [importing, setImporting] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Question | null>(null);
+  const examWeight = exam?.default_question_weight ?? 1;
 
   const loadData = useCallback(async () => {
     if (!examId) return;
@@ -99,7 +99,6 @@ export function QuestionsPage() {
     setOptD("");
     setOptE("");
     setCorrectOption("A");
-    setWeight("10");
     setEditorOpen(true);
   };
 
@@ -114,7 +113,6 @@ export function QuestionsPage() {
     setOptD(q.option_d);
     setOptE(q.option_e);
     setCorrectOption(q.correct_option);
-    setWeight(String(q.weight));
     setEditorOpen(true);
   };
 
@@ -153,7 +151,7 @@ export function QuestionsPage() {
         option_d_image_url: editing?.option_d_image_url ?? "",
         option_e_image_url: editing?.option_e_image_url ?? "",
         correct_option: correctOption.trim(),
-        weight: Math.max(0.1, Number(weight) || 1),
+        weight: examWeight,
         order_index: editing?.order_index ?? questions.length + 1,
       });
       setEditorOpen(false);
@@ -170,10 +168,12 @@ export function QuestionsPage() {
     try {
       const items =
         importMode === "docx"
-          ? await parseDocxQuestions(file, (blob, name) =>
-              cbtService.uploadMedia(blob, name)
+          ? await parseDocxQuestions(
+              file,
+              (blob, name) => cbtService.uploadMedia(blob, name),
+              examWeight
             )
-          : await parseExcelQuestions(file);
+          : await parseExcelQuestions(file, examWeight);
 
       if (items.length === 0) {
         showToast("Tidak ada butir soal yang berhasil dibaca dari file.", "warning");
@@ -215,7 +215,7 @@ export function QuestionsPage() {
               {exam?.title ?? "Bank Soal"}
             </h2>
             <p className="text-xs text-text-muted mac-tabular">
-              Total {questions.length} butir soal
+              Total {questions.length} butir soal • Bobot per soal: {examWeight} (diatur di Pengaturan Ujian)
             </p>
           </div>
         </div>
@@ -349,26 +349,18 @@ export function QuestionsPage() {
         }
       >
         <div className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Select
-              label="Tipe Soal"
-              value={qType}
-              onChange={(e) => setQType(e.target.value as QuestionType)}
-              options={[
-                { value: "single_choice", label: "Pilihan Ganda (Single)" },
-                { value: "multiple_choice", label: "PG Kompleks (Multi)" },
-                { value: "short_answer", label: "Isian Singkat" },
-                { value: "essay", label: "Uraian (Ketik)" },
-                { value: "essay_no_input", label: "Uraian Kertas" },
-              ]}
-            />
-            <TextInput
-              label="Bobot Nilai"
-              type="number"
-              value={weight}
-              onChange={(e) => setWeight(e.target.value)}
-            />
-          </div>
+          <Select
+            label="Tipe Soal"
+            value={qType}
+            onChange={(e) => setQType(e.target.value as QuestionType)}
+            options={[
+              { value: "single_choice", label: "Pilihan Ganda (Single)" },
+              { value: "multiple_choice", label: "PG Kompleks (Multi)" },
+              { value: "short_answer", label: "Isian Singkat" },
+              { value: "essay", label: "Uraian (Ketik)" },
+              { value: "essay_no_input", label: "Uraian Kertas" },
+            ]}
+          />
 
           <FormulaToolbar onInsert={(snippet) => setQText((p) => `${p} ${snippet}`)} />
 
@@ -441,11 +433,7 @@ export function QuestionsPage() {
         open={Boolean(importMode)}
         onClose={() => setImportMode(null)}
         title={importMode === "docx" ? "Import Soal dari Word (.docx)" : "Import Soal dari Excel (.xlsx)"}
-        subtitle={
-          importMode === "docx"
-            ? "Mendukung format nomor 1., opsi A.–E., KUNCI:, BOBOT:, TIPE:, beserta gambar tertanam."
-            : "Gunakan kolom: Soal, Tipe, A, B, C, D, E, Kunci, Bobot."
-        }
+        subtitle="Format tabel standar: No | Jenis (SOAL / JAWABAN) | Isi | Jawaban (1 = benar, 0 = salah). Bobot otomatis mengikuti Pengaturan Ujian."
         footer={
           importMode === "docx" ? (
             <Button

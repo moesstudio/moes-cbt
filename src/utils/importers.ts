@@ -283,16 +283,201 @@ function normalizeQuestionType(raw: string): QuestionType {
   return "single_choice";
 }
 
-export async function parseExcelQuestions(file: File): Promise<ImportedQuestionInput[]> {
+interface TableRowInput {
+  jenis: string;
+  isi: string;
+  imageUrl?: string;
+  jawaban: string;
+}
+
+interface TableQuestionDraft {
+  text: string;
+  imageUrl: string;
+  options: { text: string; imageUrl: string; isCorrect: boolean }[];
+  rawAnswer: string;
+  explicitType: QuestionType | null;
+}
+
+function isTruthyAnswerFlag(raw: string): boolean {
+  const clean = raw.trim().toLowerCase();
+  if (!clean) return false;
+  if (["1", "benar", "true", "ya", "v", "x", "ok"].includes(clean)) return true;
+  const num = Number(clean);
+  return Number.isFinite(num) && num > 0;
+}
+
+function parseTableQuestionBlocks(
+  rows: TableRowInput[],
+  defaultWeight = 1
+): ImportedQuestionInput[] {
+  const safeWeight = Math.max(0.1, Number(defaultWeight) || 1);
+  const out: ImportedQuestionInput[] = [];
+  let draft: TableQuestionDraft | null = null;
+  const letters = ["A", "B", "C", "D", "E"] as const;
+
+  const flush = () => {
+    if (!draft) return;
+    if (!draft.text.trim() && !draft.imageUrl) {
+      draft = null;
+      return;
+    }
+
+    if (draft.options.length > 0) {
+      const opts = draft.options.slice(0, 5);
+      const correctLetters = opts
+        .map((opt, idx) => (opt.isCorrect ? letters[idx] : null))
+        .filter((x): x is (typeof letters)[number] => Boolean(x));
+
+      out.push({
+        question_type: correctLetters.length > 1 ? "multiple_choice" : "single_choice",
+        question_text: draft.text.trim(),
+        question_image_url: draft.imageUrl,
+        option_a: opts[0]?.text ?? "",
+        option_b: opts[1]?.text ?? "",
+        option_c: opts[2]?.text ?? "",
+        option_d: opts[3]?.text ?? "",
+        option_e: opts[4]?.text ?? "",
+        option_a_image_url: opts[0]?.imageUrl ?? "",
+        option_b_image_url: opts[1]?.imageUrl ?? "",
+        option_c_image_url: opts[2]?.imageUrl ?? "",
+        option_d_image_url: opts[3]?.imageUrl ?? "",
+        option_e_image_url: opts[4]?.imageUrl ?? "",
+        correct_option: correctLetters.join(", "),
+        weight: safeWeight,
+        order_index: out.length + 1,
+      });
+    } else {
+      const qType = draft.explicitType ?? (draft.rawAnswer ? "short_answer" : "essay");
+      out.push({
+        question_type: qType,
+        question_text: draft.text.trim(),
+        question_image_url: draft.imageUrl,
+        option_a: "",
+        option_b: "",
+        option_c: "",
+        option_d: "",
+        option_e: "",
+        option_a_image_url: "",
+        option_b_image_url: "",
+        option_c_image_url: "",
+        option_d_image_url: "",
+        option_e_image_url: "",
+        correct_option: qType === "short_answer" ? draft.rawAnswer : "",
+        weight: safeWeight,
+        order_index: out.length + 1,
+      });
+    }
+    draft = null;
+  };
+
+  for (const row of rows) {
+    const jenis = row.jenis.trim().toUpperCase();
+    const isi = row.isi.trim();
+    const imageUrl = row.imageUrl ?? "";
+    const jawaban = row.jawaban.trim();
+
+    if (!jenis && !isi && !imageUrl) continue;
+
+    if (jenis === "SOAL" || jenis === "PERTANYAAN") {
+      flush();
+      draft = {
+        text: isi,
+        imageUrl,
+        options: [],
+        rawAnswer: jawaban,
+        explicitType: null,
+      };
+    } else if (jenis === "JAWABAN" || jenis === "OPSI" || jenis === "PILIHAN") {
+      if (!draft) continue;
+      if (!isi && !imageUrl) continue;
+      draft.options.push({
+        text: isi,
+        imageUrl,
+        isCorrect: isTruthyAnswerFlag(jawaban),
+      });
+    } else if (
+      [
+        "URAIAN",
+        "ESSAY",
+        "ESSAY_NO_INPUT",
+        "URAIAN KERTAS",
+        "ISIAN",
+        "ISIAN SINGKAT",
+        "SHORT_ANSWER",
+      ].includes(jenis)
+    ) {
+      flush();
+      let explicitType: QuestionType = "essay";
+      if (jenis.includes("ISIAN") || jenis === "SHORT_ANSWER") {
+        explicitType = "short_answer";
+      } else if (jenis === "ESSAY_NO_INPUT" || jenis === "URAIAN KERTAS") {
+        explicitType = "essay_no_input";
+      }
+      draft = {
+        text: isi,
+        imageUrl,
+        options: [],
+        rawAnswer: jawaban,
+        explicitType,
+      };
+    }
+  }
+
+  flush();
+  return out;
+}
+
+export async function parseExcelQuestions(
+  file: File,
+  defaultWeight = 1
+): Promise<ImportedQuestionInput[]> {
+  const safeWeight = Math.max(0.1, Number(defaultWeight) || 1);
   const buf = await file.arrayBuffer();
   const wb = XLSX.read(buf, { type: "array" });
   const sheet = wb.Sheets[wb.SheetNames[0]];
+  const matrix = XLSX.utils.sheet_to_json<unknown[]>(sheet, {
+    header: 1,
+    defval: "",
+  });
+
+  // Detect standard table format: No | Jenis | Isi | Jawaban
+  let headerIdx = -1;
+  let jenisCol = -1;
+  let isiCol = -1;
+  let jawabanCol = -1;
+
+  for (let r = 0; r < Math.min(25, matrix.length); r++) {
+    const cells = matrix[r].map((c) => String(c ?? "").trim().toLowerCase());
+    const jIdx = cells.findIndex((c) => c === "jenis");
+    const iIdx = cells.findIndex((c) => c === "isi" || c === "teks" || c === "konten");
+    if (jIdx !== -1 && iIdx !== -1) {
+      headerIdx = r;
+      jenisCol = jIdx;
+      isiCol = iIdx;
+      const ansIdx = cells.findIndex(
+        (c) => c === "jawaban" || c === "kunci" || c === "benar"
+      );
+      jawabanCol = ansIdx !== -1 ? ansIdx : iIdx + 1;
+      break;
+    }
+  }
+
+  if (headerIdx !== -1) {
+    const tableRows: TableRowInput[] = matrix.slice(headerIdx + 1).map((row) => ({
+      jenis: String(row[jenisCol] ?? ""),
+      isi: String(row[isiCol] ?? ""),
+      jawaban: String(row[jawabanCol] ?? ""),
+    }));
+    return parseTableQuestionBlocks(tableRows, safeWeight);
+  }
+
+  // Fallback for legacy flat-column sheet (Soal | Tipe | A..E | Kunci)
   const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, {
     defval: "",
   });
 
   const out: ImportedQuestionInput[] = [];
-  rows.forEach((r, idx) => {
+  rows.forEach((r) => {
     const norm: Record<string, string> = {};
     for (const [k, v] of Object.entries(r)) {
       norm[k.trim().toLowerCase()] = String(v ?? "").trim();
@@ -300,7 +485,6 @@ export async function parseExcelQuestions(file: File): Promise<ImportedQuestionI
     const text = norm["soal"] || norm["pertanyaan"] || norm["question_text"] || "";
     if (!text) return;
 
-    const weightRaw = Number(norm["bobot"] || norm["weight"] || 1);
     out.push({
       question_type: normalizeQuestionType(norm["tipe"] || norm["question_type"] || "single_choice"),
       question_text: text,
@@ -316,8 +500,8 @@ export async function parseExcelQuestions(file: File): Promise<ImportedQuestionI
       option_d_image_url: "",
       option_e_image_url: "",
       correct_option: norm["kunci"] || norm["correct_option"] || "",
-      weight: Number.isFinite(weightRaw) && weightRaw > 0 ? weightRaw : 1,
-      order_index: idx + 1,
+      weight: safeWeight,
+      order_index: out.length + 1,
     });
   });
 
@@ -326,8 +510,10 @@ export async function parseExcelQuestions(file: File): Promise<ImportedQuestionI
 
 export async function parseDocxQuestions(
   file: File,
-  uploadImage: (blob: Blob, filename: string) => Promise<string>
+  uploadImage: (blob: Blob, filename: string) => Promise<string>,
+  defaultWeight = 1
 ): Promise<ImportedQuestionInput[]> {
+  const safeWeight = Math.max(0.1, Number(defaultWeight) || 1);
   const zip = await JSZip.loadAsync(await file.arrayBuffer());
   const docXml = await zip.file("word/document.xml")?.async("string");
   if (!docXml) {
@@ -367,6 +553,94 @@ export async function parseDocxQuestions(
   }
 
   const xmlDoc = new DOMParser().parseFromString(docXml, "application/xml");
+
+  // 1. Inspect standard Word tables first: No | Jenis | Isi | Jawaban
+  const tables = Array.from(xmlDoc.getElementsByTagName("w:tbl"));
+  if (tables.length > 0) {
+    const collectedTableRows: TableRowInput[] = [];
+    for (const tbl of tables) {
+      const trs = Array.from(tbl.getElementsByTagName("w:tr"));
+      let jenisCol = 1;
+      let isiCol = 2;
+      let jawabanCol = 3;
+      let started = false;
+
+      for (const tr of trs) {
+        const tcs = Array.from(tr.getElementsByTagName("w:tc"));
+        const cellVals: { text: string; imageUrl: string }[] = [];
+        for (const tc of tcs) {
+          const ps = Array.from(tc.getElementsByTagName("w:p"));
+          const textLines: string[] = [];
+          let firstImageUrl = "";
+          for (const p of ps) {
+            const pText = Array.from(p.getElementsByTagName("w:t"))
+              .map((n) => n.textContent ?? "")
+              .join("")
+              .trim();
+            if (pText) textLines.push(pText);
+            if (!firstImageUrl) {
+              const blips = Array.from(p.getElementsByTagName("a:blip"));
+              for (const blip of blips) {
+                const rId = blip.getAttribute("r:embed");
+                if (rId) {
+                  const url = await resolveImageUrl(rId);
+                  if (url) {
+                    firstImageUrl = url;
+                    break;
+                  }
+                }
+              }
+            }
+          }
+          cellVals.push({ text: textLines.join("\n").trim(), imageUrl: firstImageUrl });
+        }
+
+        const lowerCells = cellVals.map((c) => c.text.toLowerCase());
+        const jHeader = lowerCells.findIndex((c) => c === "jenis");
+        const iHeader = lowerCells.findIndex((c) => c === "isi" || c === "teks" || c === "konten");
+        if (jHeader !== -1 && iHeader !== -1) {
+          jenisCol = jHeader;
+          isiCol = iHeader;
+          const aHeader = lowerCells.findIndex((c) => c === "jawaban" || c === "kunci");
+          jawabanCol = aHeader !== -1 ? aHeader : iHeader + 1;
+          started = true;
+          continue;
+        }
+
+        const rowJenisIdx = cellVals.findIndex((c) =>
+          ["SOAL", "PERTANYAAN", "JAWABAN", "OPSI", "PILIHAN", "URAIAN", "ESSAY", "ESSAY_NO_INPUT", "ISIAN", "ISIAN SINGKAT"].includes(
+            c.text.toUpperCase()
+          )
+        );
+        if (!started && rowJenisIdx === -1) continue;
+        started = true;
+
+        if (cellVals.length >= 4) {
+          collectedTableRows.push({
+            jenis: cellVals[jenisCol]?.text ?? "",
+            isi: cellVals[isiCol]?.text ?? "",
+            imageUrl: cellVals[isiCol]?.imageUrl ?? "",
+            jawaban: cellVals[jawabanCol]?.text ?? "",
+          });
+        } else if (cellVals.length === 3 && rowJenisIdx !== -1) {
+          // Horizontally merged / omitted No column
+          collectedTableRows.push({
+            jenis: cellVals[rowJenisIdx]?.text ?? "",
+            isi: cellVals[rowJenisIdx + 1]?.text ?? "",
+            imageUrl: cellVals[rowJenisIdx + 1]?.imageUrl ?? "",
+            jawaban: cellVals[rowJenisIdx + 2]?.text ?? "",
+          });
+        }
+      }
+    }
+
+    const fromTables = parseTableQuestionBlocks(collectedTableRows, safeWeight);
+    if (fromTables.length > 0) {
+      return fromTables;
+    }
+  }
+
+  // 2. Fallback to legacy numbered-paragraph format (1., A.-E., KUNCI:, TIPE:)
   const paragraphs = Array.from(xmlDoc.getElementsByTagName("w:p"));
 
   interface DocLine {
@@ -410,7 +684,6 @@ export async function parseDocxQuestions(
     const qMatch = t.match(/^(\d+)[.)]\s*(.*)$/);
     const optMatch = t.match(/^([A-Ea-e])[.)]\s*(.*)$/);
     const keyMatch = t.match(/^KUNCI\s*:\s*(.*)$/i);
-    const weightMatch = t.match(/^BOBOT\s*:\s*([\d.]+)/i);
     const typeMatch = t.match(/^TIPE\s*:\s*(.+)$/i);
 
     if (qMatch) {
@@ -430,7 +703,7 @@ export async function parseDocxQuestions(
         option_d_image_url: "",
         option_e_image_url: "",
         correct_option: "",
-        weight: 1,
+        weight: safeWeight,
         order_index: questions.length + 1,
       };
       activeTarget = "question";
@@ -459,9 +732,6 @@ export async function parseDocxQuestions(
       activeTarget = letter;
     } else if (keyMatch) {
       current.correct_option = keyMatch[1].trim();
-    } else if (weightMatch) {
-      const w = Number(weightMatch[1]);
-      if (Number.isFinite(w) && w > 0) current.weight = w;
     } else if (typeMatch) {
       current.question_type = normalizeQuestionType(typeMatch[1]);
     } else {
@@ -493,111 +763,159 @@ export async function parseDocxQuestions(
   return questions;
 }
 
+function buildTableQuestionRowsAoa(items: Question[]): {
+  aoa: (string | number)[][];
+  merges: XLSX.Range[];
+} {
+  const aoa: (string | number)[][] = [
+    ["Form Import Soal Pilihan Ganda berdasarkan Topik yang dipilih"],
+    ["Jawaban diisi dengan angka 1 untuk jawaban benar, 0 untuk jawaban salah"],
+    ["Cell yang berwarna kuning tidak perlu diisi"],
+    ["No", "Jenis", "Isi", "Jawaban"],
+  ];
+  const merges: XLSX.Range[] = [];
+  const letters = ["A", "B", "C", "D", "E"] as const;
+
+  items.forEach((q, idx) => {
+    const startRow = aoa.length;
+    const isChoice = q.question_type === "single_choice" || q.question_type === "multiple_choice";
+
+    if (isChoice) {
+      const correctSet = new Set(
+        q.correct_option
+          .split(",")
+          .map((s) => s.trim().toUpperCase())
+          .filter(Boolean)
+      );
+      aoa.push([idx + 1, "SOAL", q.question_text, ""]);
+      const optList = letters
+        .map((letter) => ({
+          letter,
+          text: String(q[`option_${letter.toLowerCase()}` as keyof Question] ?? ""),
+        }))
+        .filter((o) => o.text.trim() !== "");
+
+      optList.forEach((opt) => {
+        aoa.push(["", "JAWABAN", opt.text, correctSet.has(opt.letter) ? 1 : 0]);
+      });
+
+      const endRow = aoa.length - 1;
+      if (endRow > startRow) {
+        merges.push({ s: { r: startRow, c: 0 }, e: { r: endRow, c: 0 } });
+      }
+    } else {
+      const jenisLabel =
+        q.question_type === "short_answer"
+          ? "ISIAN"
+          : q.question_type === "essay_no_input"
+            ? "ESSAY_NO_INPUT"
+            : "URAIAN";
+      aoa.push([idx + 1, jenisLabel, q.question_text, q.correct_option || ""]);
+    }
+  });
+
+  return { aoa, merges };
+}
+
 function buildQuestionTemplateSheets(): {
   templateSheet: XLSX.WorkSheet;
   guideSheet: XLSX.WorkSheet;
 } {
-  const examples = [
+  const sampleItems: Question[] = [
     {
-      Soal: "Tentukan nilai $x$ yang memenuhi persamaan linear $2x + 5 = 15$!",
-      Tipe: "single_choice",
-      A: "3",
-      B: "4",
-      C: "5",
-      D: "6",
-      E: "7",
-      Kunci: "C",
-      Bobot: 10,
+      id: "sample-1",
+      exam_id: "sample",
+      question_type: "single_choice",
+      question_text:
+        "Nadia menjadi juri penentu lomba desain web sekolah. Karya tim sahabatnya belum selesai dan banyak celah teknis, sedangkan karya tim dari kelas lain jauh lebih rapi. Berdasarkan prinsip Q.S. Al-Maidah: 8, langkah paling tepat yang harus diambil Nadia adalah...",
+      question_image_url: "",
+      option_a:
+        "Memberi nilai yang seimbang kepada kedua tim agar konflik persahabatan tidak melebar ke luar lomba.",
+      option_b:
+        "Meminta panitia memperpanjang tenggat waktu revisi khusus bagi kedua tim finalis agar hasilnya setara.",
+      option_c:
+        "Mengundurkan diri dari kursi juri secara mendadak agar keputusan pemenang diserahkan kepada pembina.",
+      option_d:
+        "Menilai karya sesuai rubrik teknis lalu menyampaikan catatan evaluasi secara santun kepada sahabatnya.",
+      option_e:
+        "Menambahkan poin kreativitas untuk tim sahabatnya selama selisih nilai akhir tidak melampaui juara satu.",
+      option_a_image_url: "",
+      option_b_image_url: "",
+      option_c_image_url: "",
+      option_d_image_url: "",
+      option_e_image_url: "",
+      correct_option: "D",
+      weight: 1,
+      order_index: 1,
+      created_at: "",
     },
     {
-      Soal: "Manakah di antara bilangan berikut yang merupakan bilangan prima? (Pilih lebih dari satu)",
-      Tipe: "multiple_choice",
-      A: "2",
-      B: "4",
-      C: "7",
-      D: "9",
-      E: "11",
-      Kunci: "A, C, E",
-      Bobot: 15,
-    },
-    {
-      Soal: "Apa ibu kota Republik Indonesia yang sah secara konstitusional saat ini? (Tuliskan singkat)",
-      Tipe: "short_answer",
-      A: "",
-      B: "",
-      C: "",
-      D: "",
-      E: "",
-      Kunci: "Jakarta",
-      Bobot: 10,
-    },
-    {
-      Soal: "Jelaskan secara singkat perbedaan antara sel tumbuhan dan sel hewan!",
-      Tipe: "essay",
-      A: "",
-      B: "",
-      C: "",
-      D: "",
-      E: "",
-      Kunci: "",
-      Bobot: 20,
-    },
-    {
-      Soal: "Kerjakan pembuktian integral berikut pada lembar jawaban kertas yang telah disediakan:\n$$\\int_{0}^{2} (3x^2 + 2x)\\,dx$$",
-      Tipe: "essay_no_input",
-      A: "",
-      B: "",
-      C: "",
-      D: "",
-      E: "",
-      Kunci: "",
-      Bobot: 25,
+      id: "sample-2",
+      exam_id: "sample",
+      question_type: "multiple_choice",
+      question_text:
+        "Contoh PG Kompleks (boleh pilih lebih dari satu jawaban benar dengan angka 1): Manakah pasangan pernyataan dan hukum bacaan / rumus yang benar? (Misal $2x + 5 = 15$ menghasilkan $x = 5$)",
+      question_image_url: "",
+      option_a: "Nilai $x = 5$ memenuhi persamaan $2x + 5 = 15$",
+      option_b: "Semua bilangan genap merupakan bilangan ganjil",
+      option_c: "Lafal الْحَقَّ termasuk hukum bacaan Alif Lam Qamariyah",
+      option_d: "Rumus luas persegi dengan sisi $s$ adalah $4s$",
+      option_e: "Ibadah salat wajib memiliki batas waktu yang pasti",
+      option_a_image_url: "",
+      option_b_image_url: "",
+      option_c_image_url: "",
+      option_d_image_url: "",
+      option_e_image_url: "",
+      correct_option: "A, C, E",
+      weight: 1,
+      order_index: 2,
+      created_at: "",
     },
   ];
 
-  const templateSheet = XLSX.utils.json_to_sheet(examples);
+  const { aoa, merges } = buildTableQuestionRowsAoa(sampleItems);
+  const templateSheet = XLSX.utils.aoa_to_sheet(aoa);
+  templateSheet["!merges"] = merges;
   templateSheet["!cols"] = [
-    { wch: 48 },
-    { wch: 16 },
-    { wch: 18 },
-    { wch: 18 },
-    { wch: 18 },
-    { wch: 18 },
-    { wch: 18 },
+    { wch: 8 },
     { wch: 14 },
-    { wch: 10 },
+    { wch: 86 },
+    { wch: 12 },
   ];
 
   const guideRows = [
     {
-      Kolom: "Soal",
-      Nilai: "Wajib diisi",
-      Keterangan: "Teks soal. Mendukung rumus KaTeX ($...$ atau $$...$$), Arab RTL, dan Aksara Jawa.",
+      Kolom: "No",
+      Aturan: "Nomor urut soal (boleh di-merge vertikal seperti contoh)",
+      Keterangan: "Penanda blok tetap mengikuti kata SOAL pada kolom Jenis.",
     },
     {
-      Kolom: "Tipe",
-      Nilai: "single_choice | multiple_choice | short_answer | essay | essay_no_input",
+      Kolom: "Jenis",
+      Aturan: "SOAL / JAWABAN (atau ISIAN / URAIAN / ESSAY_NO_INPUT)",
       Keterangan:
-        "Bisa juga memakai istilah: PG Kompleks, Isian Singkat, Uraian, atau Uraian Kertas.",
+        "Baris SOAL berisi teks pertanyaan. Baris-baris JAWABAN tepat di bawahnya menjadi opsi A sampai E.",
     },
     {
-      Kolom: "A - E",
-      Nilai: "Opsional",
-      Keterangan: "Pilihan jawaban untuk single_choice & multiple_choice.",
+      Kolom: "Isi",
+      Aturan: "Teks soal atau teks opsi jawaban",
+      Keterangan:
+        "Mendukung teks Arab RTL, Aksara Jawa, dan rumus matematika/kimia KaTeX ($...$ atau $$...$$).",
     },
     {
-      Kolom: "Kunci",
-      Nilai: "A / A, C / teks",
-      Keterangan: "Huruf tunggal untuk PG, dipisah koma untuk PG Kompleks, teks tepat untuk Isian.",
+      Kolom: "Jawaban",
+      Aturan: "1 = Benar, 0 = Salah (kosongkan pada baris SOAL)",
+      Keterangan:
+        "Untuk Pilihan Ganda tunggal isi satu baris JAWABAN dengan angka 1. Untuk PG Kompleks, isi angka 1 pada lebih dari satu opsi.",
     },
     {
-      Kolom: "Bobot",
-      Nilai: "Angka > 0",
-      Keterangan: "Bobot penilaian per butir soal (default: 1).",
+      Kolom: "Bobot Soal",
+      Aturan: "Diatur terpusat di Pengaturan Ujian",
+      Keterangan:
+        "Tidak perlu mengisi bobot pada setiap baris soal karena bobot otomatis mengikuti Pengaturan Ujian.",
     },
   ];
   const guideSheet = XLSX.utils.json_to_sheet(guideRows);
-  guideSheet["!cols"] = [{ wch: 14 }, { wch: 42 }, { wch: 64 }];
+  guideSheet["!cols"] = [{ wch: 14 }, { wch: 46 }, { wch: 68 }];
 
   return { templateSheet, guideSheet };
 }
@@ -611,48 +929,10 @@ export function downloadQuestionTemplateExcel(): void {
 }
 
 export function exportQuestionsToExcel(examTitle: string, questions: Question[]): void {
-  const rows =
-    questions.length > 0
-      ? questions.map((q) => ({
-          Soal: q.question_text,
-          Tipe: q.question_type,
-          A: q.option_a,
-          B: q.option_b,
-          C: q.option_c,
-          D: q.option_d,
-          E: q.option_e,
-          Kunci: q.correct_option,
-          Bobot: q.weight,
-        }))
-      : [
-          {
-            Soal: "",
-            Tipe: "",
-            A: "",
-            B: "",
-            C: "",
-            D: "",
-            E: "",
-            Kunci: "",
-            Bobot: "",
-          },
-        ];
-
-  const ws = XLSX.utils.json_to_sheet(rows);
-  if (questions.length === 0) {
-    ws["!ref"] = "A1:I1";
-  }
-  ws["!cols"] = [
-    { wch: 48 },
-    { wch: 16 },
-    { wch: 18 },
-    { wch: 18 },
-    { wch: 18 },
-    { wch: 18 },
-    { wch: 18 },
-    { wch: 14 },
-    { wch: 10 },
-  ];
+  const { aoa, merges } = buildTableQuestionRowsAoa(questions);
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  if (merges.length > 0) ws["!merges"] = merges;
+  ws["!cols"] = [{ wch: 8 }, { wch: 14 }, { wch: 86 }, { wch: 12 }];
 
   const { templateSheet, guideSheet } = buildQuestionTemplateSheets();
   const wb = XLSX.utils.book_new();
@@ -674,52 +954,88 @@ function escapeXmlText(text: string): string {
 }
 
 export async function downloadQuestionTemplateDocx(): Promise<void> {
-  const lines = [
-    "TEMPLATE IMPORT SOAL MOES CBT (.DOCX)",
-    "Petunjuk: Setiap nomor soal diawali angka + titik (1.), diikuti opsi A.-E., KUNCI:, BOBOT:, dan TIPE:. Anda juga dapat menempelkan gambar langsung di bawah pertanyaan atau opsi.",
-    "",
-    "1. Tentukan hasil dari $2x + 5 = 15$!",
-    "A. 3",
-    "B. 4",
-    "C. 5",
-    "D. 6",
-    "E. 7",
-    "KUNCI: C",
-    "BOBOT: 10",
-    "TIPE: single_choice",
-    "",
-    "2. Pilih seluruh bilangan prima di bawah ini:",
-    "A. 2",
-    "B. 4",
-    "C. 5",
-    "D. 9",
-    "E. 11",
-    "KUNCI: A, C, E",
-    "BOBOT: 15",
-    "TIPE: multiple_choice",
-    "",
-    "3. Tuliskan simbol kimia untuk air!",
-    "KUNCI: H2O",
-    "BOBOT: 10",
-    "TIPE: short_answer",
-    "",
-    "4. Jelaskan proses fotosintesis pada tumbuhan hijau secara singkat!",
-    "BOBOT: 20",
-    "TIPE: essay",
+  const sampleBlocks = [
+    {
+      no: 1,
+      soal: "Nadia menjadi juri penentu lomba desain web sekolah. Karya tim sahabatnya belum selesai dan banyak celah teknis, sedangkan karya tim dari kelas lain jauh lebih rapi. Berdasarkan prinsip Q.S. Al-Maidah: 8, langkah paling tepat yang harus diambil Nadia adalah...",
+      options: [
+        { isi: "Memberi nilai yang seimbang kepada kedua tim agar konflik persahabatan tidak melebar ke luar lomba.", jawaban: "0" },
+        { isi: "Meminta panitia memperpanjang tenggat waktu revisi khusus bagi kedua tim finalis agar hasilnya setara.", jawaban: "0" },
+        { isi: "Mengundurkan diri dari kursi juri secara mendadak agar keputusan pemenang diserahkan kepada pembina.", jawaban: "0" },
+        { isi: "Menilai karya sesuai rubrik teknis lalu menyampaikan catatan evaluasi secara santun kepada sahabatnya.", jawaban: "1" },
+        { isi: "Menambahkan poin kreativitas untuk tim sahabatnya selama selisih nilai akhir tidak melampaui juara satu.", jawaban: "0" },
+      ],
+    },
+    {
+      no: 2,
+      soal: "Contoh PG Kompleks (isi angka 1 pada semua jawaban yang benar): Nilai $x$ manakah yang merupakan bilangan prima kurang dari 8?",
+      options: [
+        { isi: "2", jawaban: "1" },
+        { isi: "4", jawaban: "0" },
+        { isi: "5", jawaban: "1" },
+        { isi: "6", jawaban: "0" },
+        { isi: "7", jawaban: "1" },
+      ],
+    },
   ];
 
-  const paragraphsXml = lines
-    .map((line) =>
-      line
-        ? `<w:p><w:r><w:t xml:space="preserve">${escapeXmlText(line)}</w:t></w:r></w:p>`
-        : "<w:p/>"
-    )
+  const makeCell = (text: string, opts?: { vMerge?: "restart" | "continue"; fill?: string; bold?: boolean; align?: "center" | "left"; width?: number }) => {
+    const shd = opts?.fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${opts.fill}"/>` : "";
+    const vm = opts?.vMerge === "restart" ? '<w:vMerge w:val="restart"/>' : opts?.vMerge === "continue" ? "<w:vMerge/>" : "";
+    const tcW = opts?.width ? `<w:tcW w:w="${opts.width}" w:type="dxa"/>` : "";
+    const jc = opts?.align === "center" ? '<w:jc w:val="center"/>' : "";
+    const bTag = opts?.bold ? "<w:b/>" : "";
+    return `<w:tc><w:tcPr>${tcW}${vm}${shd}<w:vAlign w:val="center"/></w:tcPr><w:p><w:pPr>${jc}</w:pPr><w:r><w:rPr>${bTag}</w:rPr><w:t xml:space="preserve">${escapeXmlText(text)}</w:t></w:r></w:p></w:tc>`;
+  };
+
+  const headerRowXml =
+    `<w:tr>${makeCell("No", { fill: "E8EEF5", bold: true, align: "center", width: 800 })}` +
+    `${makeCell("Jenis", { fill: "E8EEF5", bold: true, align: "center", width: 1500 })}` +
+    `${makeCell("Isi", { fill: "E8EEF5", bold: true, width: 6400 })}` +
+    `${makeCell("Jawaban", { fill: "E8EEF5", bold: true, align: "center", width: 1300 })}</w:tr>`;
+
+  const bodyRowsXml = sampleBlocks
+    .map((b) => {
+      const soalRow =
+        `<w:tr>${makeCell(String(b.no), { vMerge: "restart", align: "center", bold: true, width: 800 })}` +
+        `${makeCell("SOAL", { bold: true, align: "center", width: 1500 })}` +
+        `${makeCell(b.soal, { width: 6400 })}` +
+        `${makeCell("", { fill: "FFF2CC", align: "center", width: 1300 })}</w:tr>`;
+      const optRows = b.options
+        .map(
+          (o) =>
+            `<w:tr>${makeCell("", { vMerge: "continue", align: "center", width: 800 })}` +
+            `${makeCell("JAWABAN", { align: "center", width: 1500 })}` +
+            `${makeCell(o.isi, { width: 6400 })}` +
+            `${makeCell(o.jawaban, { align: "center", width: 1300 })}</w:tr>`
+        )
+        .join("");
+      return soalRow + optRows;
+    })
+    .join("");
+
+  const tblXml =
+    `<w:tbl><w:tblPr><w:tblW w:w="10000" w:type="dxa"/><w:tblBorders>` +
+    `<w:top w:val="single" w:sz="6" w:space="0" w:color="94A3B8"/>` +
+    `<w:left w:val="single" w:sz="6" w:space="0" w:color="94A3B8"/>` +
+    `<w:bottom w:val="single" w:sz="6" w:space="0" w:color="94A3B8"/>` +
+    `<w:right w:val="single" w:sz="6" w:space="0" w:color="94A3B8"/>` +
+    `<w:insideH w:val="single" w:sz="4" w:space="0" w:color="CBD5E1"/>` +
+    `<w:insideV w:val="single" w:sz="4" w:space="0" w:color="CBD5E1"/>` +
+    `</w:tblBorders></w:tblPr>${headerRowXml}${bodyRowsXml}</w:tbl>`;
+
+  const introParagraphs = [
+    "Form Import Soal Pilihan Ganda berdasarkan Topik yang dipilih",
+    "Jawaban diisi dengan angka 1 untuk jawaban benar, 0 untuk jawaban salah",
+    "Cell yang berwarna kuning tidak perlu diisi (Bobot soal diatur di Pengaturan Ujian)",
+  ]
+    .map((line) => `<w:p><w:r><w:t xml:space="preserve">${escapeXmlText(line)}</w:t></w:r></w:p>`)
     .join("");
 
   const documentXml =
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
-    `<w:body>${paragraphsXml}<w:sectPr/></w:body></w:document>`;
+    `<w:body>${introParagraphs}${tblXml}<w:p/><w:sectPr/></w:body></w:document>`;
 
   const contentTypesXml =
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +

@@ -74,6 +74,7 @@ export function ExamsPage() {
   const [targetClass, setTargetClass] = useState("Semua");
   const [description, setDescription] = useState("");
   const [durationMinutes, setDurationMinutes] = useState("60");
+  const [defaultQuestionWeight, setDefaultQuestionWeight] = useState("1");
   const [token, setToken] = useState(generateToken());
   const [isTokenActive, setIsTokenActive] = useState(true);
   const [status, setStatus] = useState<ExamStatus>("draft");
@@ -117,6 +118,7 @@ export function ExamsPage() {
     setTargetClass("Semua");
     setDescription("");
     setDurationMinutes("60");
+    setDefaultQuestionWeight("1");
     setToken(generateToken());
     setIsTokenActive(true);
     setStatus("draft");
@@ -136,6 +138,7 @@ export function ExamsPage() {
     setTargetClass(ex.target_class);
     setDescription(ex.description);
     setDurationMinutes(String(ex.duration_minutes));
+    setDefaultQuestionWeight(String(ex.default_question_weight ?? 1));
     setToken(ex.token);
     setIsTokenActive(ex.is_token_active);
     setStatus(ex.status);
@@ -203,6 +206,7 @@ export function ExamsPage() {
           target_class: targetClass.trim() || "Semua",
           description: description.trim(),
           duration_minutes: Math.max(0, Number(durationMinutes) || 0),
+          default_question_weight: Math.max(0.1, Number(defaultQuestionWeight) || 1),
           token: token.trim().toUpperCase() || generateToken(),
           is_token_active: isTokenActive,
           status,
@@ -257,7 +261,8 @@ export function ExamsPage() {
             <p className="font-semibold text-text">{ex.title}</p>
             <p className="text-xs text-text-muted">
               {ex.subject} • Kelas: {ex.target_class} •{" "}
-              {ex.duration_minutes > 0 ? `${ex.duration_minutes} mnt` : "Tanpa batas waktu"}
+              {ex.duration_minutes > 0 ? `${ex.duration_minutes} mnt` : "Tanpa batas waktu"} • Bobot:{" "}
+              <span className="mac-tabular font-medium">{ex.default_question_weight ?? 1}</span>
             </p>
             {scheduleLabel && (
               <p className="text-[11px] text-accent inline-flex items-center gap-1 mt-0.5 mac-tabular">
@@ -431,13 +436,22 @@ export function ExamsPage() {
             value={description}
             onChange={(e) => setDescription(e.target.value)}
           />
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-start">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
             <TextInput
               label="Durasi (Menit)"
               type="number"
               helperText="0 = tanpa batas waktu"
               value={durationMinutes}
               onChange={(e) => setDurationMinutes(e.target.value)}
+            />
+            <TextInput
+              label="Bobot per Soal"
+              type="number"
+              step="0.5"
+              min="0.1"
+              helperText="Berlaku untuk seluruh soal pada ujian ini"
+              value={defaultQuestionWeight}
+              onChange={(e) => setDefaultQuestionWeight(e.target.value)}
             />
             <TextInput
               label="Batas Pelanggaran"

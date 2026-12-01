@@ -86,6 +86,7 @@ export interface Exam {
   created_at: string;
   updated_at: string;
   question_count?: number;
+  default_question_weight?: number;
 }
 
 export type QuestionType =

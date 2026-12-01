@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import * as XLSX from "xlsx";
 import { attachErrorGuards, loginAsStaff, resetBrowserSession } from "./helpers";
 
 test.describe("F07-F10 Admin Exams, Grading, Analysis, Reports & Operator RBAC", () => {
@@ -197,6 +198,70 @@ test.describe("F07-F10 Admin Exams, Grading, Analysis, Reports & Operator RBAC",
     const row = page.locator("tr", { hasText: "Ujian Terjadwal E2E" });
     await expect(row).toBeVisible();
     await expect(row).toContainText("Kelas: XII IPA 1");
+
+    assertNoErrors();
+  });
+
+  test("Exam-level weight syncs to Questions and No|Jenis|Isi|Jawaban Excel import works", async ({
+    page,
+  }) => {
+    const assertNoErrors = attachErrorGuards(page);
+
+    await loginAsStaff(page, "admin@moescbt.local", "admin123");
+    await page.getByRole("button", { name: "Ujian & Soal" }).click();
+
+    await page.getByRole("button", { name: "Buat Ujian Baru" }).click();
+    await page.getByLabel("Judul Ujian").fill("PSAS PAI E2E");
+    await page.getByLabel("Mata Pelajaran").fill("PAI");
+    await page.getByLabel("Bobot per Soal").fill("2.5");
+    await page.getByRole("button", { name: "Simpan Ujian" }).click();
+
+    const examRow = page.locator("tr", { hasText: "PSAS PAI E2E" });
+    await expect(examRow).toBeVisible();
+    await expect(examRow).toContainText("Bobot: 2.5");
+    await examRow.getByRole("button", { name: "Kelola Soal" }).click();
+
+    await expect(page.getByText(/Bobot per soal:\s*2\.5/i)).toBeVisible();
+
+    // Verify per-question modal no longer has Bobot Nilai field
+    await page.getByRole("button", { name: "Tambah Soal" }).click();
+    await expect(page.getByLabel("Bobot Nilai")).toHaveCount(0);
+    await page.getByRole("button", { name: "Batal" }).click();
+
+    // Build exact user table format (.xlsx buffer) with merged-cell-like No placement
+    const aoa = [
+      ["Form Import Soal Pilihan Ganda berdasarkan Topik yang dipilih"],
+      ["Jawaban diisi dengan angka 1 untuk jawaban benar, 0 untuk jawaban salah"],
+      ["Cell yang berwarna kuning tidak perlu diisi"],
+      ["No", "Jenis", "Isi", "Jawaban"],
+      ["", "SOAL", "Berdasarkan prinsip Q.S. Al-Maidah: 8, langkah tepat adalah...", ""],
+      ["", "JAWABAN", "Memberi nilai seimbang karena solidaritas", 0],
+      [1, "JAWABAN", "Memperpanjang tenggat waktu revisi", 0],
+      ["", "JAWABAN", "Mengundurkan diri dari kursi juri", 0],
+      ["", "JAWABAN", "Menilai karya sesuai rubrik teknis secara objektif", 1],
+      ["", "JAWABAN", "Menambahkan poin tambahan sepihak", 0],
+      ["", "SOAL", "Pilih dua hukum tajwid yang tepat pada lafal قَوْمٍ عَلَىٰ:", ""],
+      ["", "JAWABAN", "Izhar Halqi pada tanwin bertemu ain", 1],
+      [2, "JAWABAN", "Ikhfa Haqiqi pada mim sukun", 0],
+      ["", "JAWABAN", "Idgham Bilaghunnah pada أَلَّا", 1],
+    ];
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Soal");
+    const xlsxBuf = XLSX.write(wb, { type: "buffer", bookType: "xlsx" }) as Buffer;
+
+    await page.getByRole("button", { name: "Import Excel" }).click();
+    await page.locator('input[type="file"]').setInputFiles({
+      name: "soal-pai.xlsx",
+      mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      buffer: xlsxBuf,
+    });
+
+    await expect(page.getByText("2 soal berhasil diimpor.")).toBeVisible();
+    await expect(page.getByText(/Q\.S\. Al-Maidah: 8/i)).toBeVisible();
+    await expect(page.getByText("Kunci: D")).toBeVisible();
+    await expect(page.getByText("Kunci: A, C")).toBeVisible();
+    await expect(page.getByText("Bobot: 2.5").first()).toBeVisible();
 
     assertNoErrors();
   });

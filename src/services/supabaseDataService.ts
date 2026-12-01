@@ -18,6 +18,31 @@ import type {
   Violation,
 } from "../types/cbt";
 
+const EXAM_WEIGHT_STORAGE_KEY = "moes_cbt_exam_weights";
+
+function readSavedExamWeight(examId: string): number | null {
+  try {
+    const raw = localStorage.getItem(EXAM_WEIGHT_STORAGE_KEY);
+    if (!raw) return null;
+    const map = JSON.parse(raw) as Record<string, number>;
+    const val = Number(map[examId]);
+    return Number.isFinite(val) && val > 0 ? val : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveExamWeight(examId: string, weight: number): void {
+  try {
+    const raw = localStorage.getItem(EXAM_WEIGHT_STORAGE_KEY);
+    const map = raw ? (JSON.parse(raw) as Record<string, number>) : {};
+    map[examId] = weight;
+    localStorage.setItem(EXAM_WEIGHT_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage errors
+  }
+}
+
 function unwrap<T>(data: T | null, error: { message: string } | null, fallbackMsg: string): T {
   if (error) {
     throw new Error(error.message || fallbackMsg);
@@ -387,42 +412,67 @@ export function createSupabaseDataService(
     async listExams() {
       const { data, error } = await supabase
         .from("exams")
-        .select("*, questions(count)")
+        .select("*, questions(weight)")
         .order("created_at", { ascending: false });
       if (error) throw new Error(error.message);
-      const rows = (data as (Exam & { questions?: { count: number }[] })[]) ?? [];
-      return rows.map(({ questions, ...rest }) => ({
-        ...rest,
-        question_count: Array.isArray(questions) ? Number(questions[0]?.count ?? 0) : 0,
-      }));
+      const rows = (data as (Exam & { questions?: { weight: number }[] })[]) ?? [];
+      return rows.map(({ questions, ...rest }) => {
+        const qList = Array.isArray(questions) ? questions : [];
+        const firstWeight = qList.length > 0 ? Number(qList[0]?.weight) : NaN;
+        const resolvedWeight =
+          Number.isFinite(firstWeight) && firstWeight > 0
+            ? firstWeight
+            : (readSavedExamWeight(rest.id) ?? 1);
+        return {
+          ...rest,
+          question_count: qList.length,
+          default_question_weight: resolvedWeight,
+        };
+      });
     },
 
     async upsertExam(input, actorId) {
-      if (input.id) {
-        const { id, ...rest } = input;
+      const { id, default_question_weight, ...rest } = input;
+      const questionWeight = Math.max(0.1, Number(default_question_weight) || 1);
+
+      if (id) {
         const { data, error } = await supabase
           .from("exams")
           .update(rest)
           .eq("id", id)
           .select("*")
           .single();
-        return unwrap(data as Exam | null, error, "Gagal memperbarui ujian.");
+        const saved = unwrap(data as Exam | null, error, "Gagal memperbarui ujian.");
+        saveExamWeight(saved.id, questionWeight);
+        const { error: weightErr } = await supabase
+          .from("questions")
+          .update({ weight: questionWeight })
+          .eq("exam_id", saved.id);
+        if (weightErr) throw new Error(weightErr.message);
+        return { ...saved, default_question_weight: questionWeight };
       }
 
-      const { id: _omit, ...rest } = input;
       const { data, error } = await supabase
         .from("exams")
         .insert({ ...rest, created_by: actorId })
         .select("*")
         .single();
-      return unwrap(data as Exam | null, error, "Gagal membuat ujian.");
+      const saved = unwrap(data as Exam | null, error, "Gagal membuat ujian.");
+      saveExamWeight(saved.id, questionWeight);
+      return { ...saved, default_question_weight: questionWeight };
     },
 
     async duplicateExam(examId) {
       const { data, error } = await supabase.rpc("admin_duplicate_exam", {
         p_exam_id: examId,
       });
-      return unwrap(data as Exam | null, error, "Gagal menduplikasi paket ujian.");
+      const cloned = unwrap(data as Exam | null, error, "Gagal menduplikasi paket ujian.");
+      const srcWeight = readSavedExamWeight(examId);
+      if (cloned.id && srcWeight) {
+        saveExamWeight(cloned.id, srcWeight);
+        return { ...cloned, default_question_weight: srcWeight };
+      }
+      return cloned;
     },
 
     async deleteExam(examId) {

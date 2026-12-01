@@ -90,6 +90,7 @@ export interface UpsertExamInput {
   show_result: boolean;
   start_at: string | null;
   end_at: string | null;
+  default_question_weight?: number;
 }
 
 export interface UpsertQuestionInput {
@@ -313,6 +314,7 @@ function createSeedDb(): DemoDbState {
       show_result: true,
       start_at: null,
       end_at: null,
+      default_question_weight: 10,
       created_at: now,
       updated_at: now,
     },
@@ -333,6 +335,7 @@ function createSeedDb(): DemoDbState {
       show_result: true,
       start_at: null,
       end_at: null,
+      default_question_weight: 10,
       created_at: now,
       updated_at: now,
     },
@@ -353,6 +356,7 @@ function createSeedDb(): DemoDbState {
       show_result: false,
       start_at: null,
       end_at: null,
+      default_question_weight: 10,
       created_at: now,
       updated_at: now,
     },
@@ -1371,15 +1375,26 @@ export const demoDataService: CbtDataService = {
   async upsertExam(input, actorId) {
     const db = loadDemoDb();
     const now = new Date().toISOString();
+    const questionWeight = Math.max(0.1, Number(input.default_question_weight) || 1);
     if (input.id) {
       const target = db.exams.find((e) => e.id === input.id);
       if (!target) throw new Error("Ujian tidak ditemukan.");
-      Object.assign(target, { ...input, updated_at: now });
+      Object.assign(target, {
+        ...input,
+        default_question_weight: questionWeight,
+        updated_at: now,
+      });
+      for (const q of db.questions) {
+        if (q.exam_id === input.id) {
+          q.weight = questionWeight;
+        }
+      }
       saveDemoDb(db);
       return target;
     }
     const created: Exam = {
       ...input,
+      default_question_weight: questionWeight,
       id: uid("exam"),
       created_by: actorId,
       created_at: now,
@@ -1397,6 +1412,7 @@ export const demoDataService: CbtDataService = {
 
     const now = new Date().toISOString();
     const token = Math.random().toString(36).slice(2, 8).toUpperCase().padEnd(6, "X");
+    const questionWeight = src.default_question_weight ?? 1;
     const clonedExam: Exam = {
       ...src,
       id: uid("exam"),
@@ -1405,6 +1421,7 @@ export const demoDataService: CbtDataService = {
       status: "draft",
       start_at: null,
       end_at: null,
+      default_question_weight: questionWeight,
       created_at: now,
     };
     db.exams.push(clonedExam);
@@ -1418,6 +1435,7 @@ export const demoDataService: CbtDataService = {
         ...q,
         id: uid("q"),
         exam_id: clonedExam.id,
+        weight: questionWeight,
         created_at: now,
       });
     }
