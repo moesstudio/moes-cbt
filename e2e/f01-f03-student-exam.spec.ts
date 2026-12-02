@@ -21,6 +21,16 @@ test.describe("F01-F03 Student Login, Exam Execution, and Anti-Cheat", () => {
     await expect(
       page.getByRole("heading", { name: /Portal Ujian Berbasis Komputer Modern/i })
     ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Akun Demo Siswa" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Akun Demo Admin & Pengawas" })
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: /Download Aplikasi \(\.zip\)/i })
+    ).toHaveAttribute(
+      "href",
+      "https://github.com/moesstudio/moes-cbt/archive/refs/heads/main.zip"
+    );
     await checkA11y(page, "S01 LandingPage");
 
     await page.getByRole("link", { name: /Masuk sebagai Siswa/i }).click();

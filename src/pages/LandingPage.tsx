@@ -1,10 +1,15 @@
 import { Link } from "react-router-dom";
 import {
   ArrowRight,
+  Copy,
+  Download,
+  ExternalLink,
+  Globe,
   GraduationCap,
   Info,
   Lock,
   Palette,
+  RotateCcw,
   ShieldCheck,
   Sparkles,
   UserCog,
@@ -20,6 +25,17 @@ export function LandingPage() {
     resetDemoData();
     await refreshSettings();
     showToast("Data Mode Demo berhasil dikembalikan ke kondisi awal.", "success");
+  };
+
+  const handleCopy = async (label: string, value: string) => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(value);
+      }
+      showToast(`${label} (${value}) disalin.`, "success");
+    } catch {
+      showToast(`${label}: ${value}`, "info");
+    }
   };
 
   return (
@@ -50,6 +66,17 @@ export function LandingPage() {
           </div>
 
           <nav className="flex items-center gap-2">
+            {isDemoMode && (
+              <a
+                href="https://moestech.my.id/#work/moes-cbt"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-pill text-xs font-medium text-text-muted hover:text-text hover:bg-surface-subtle/80 transition"
+              >
+                <Globe className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">MoesTech</span>
+              </a>
+            )}
             <Link
               to="/about"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-pill text-xs font-medium text-text-muted hover:text-text hover:bg-surface-subtle/80 transition"
@@ -141,6 +168,131 @@ export function LandingPage() {
           </div>
         </section>
 
+        {/* Demo Showcase Credentials Cards (Demo Mode Only) */}
+        {isDemoMode && (
+          <section aria-label="Akun Demo Publik" className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="mac-liquid-glass rounded-xl p-5 sm:p-6 space-y-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-md bg-accent-soft text-accent flex items-center justify-center shrink-0">
+                    <GraduationCap className="w-5 h-5" aria-hidden="true" />
+                  </div>
+                  <div>
+                    <h2 className="text-sm font-bold text-text">Akun Demo Siswa</h2>
+                    <p className="text-xs text-text-muted">
+                      Coba halaman daftar ujian, token, dan ruang ujian
+                    </p>
+                  </div>
+                </div>
+                <Badge variant="accent">Siap Pakai</Badge>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 text-xs">
+                <div className="p-3 rounded-md bg-surface-subtle/80 border border-border flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <span className="text-[11px] text-text-muted block">NIS Peserta</span>
+                    <span className="font-mono font-bold text-text mac-tabular">2026001</span>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Salin NIS demo siswa"
+                    onClick={() => void handleCopy("NIS Demo Siswa", "2026001")}
+                    className="p-1.5 rounded-sm text-text-muted hover:text-accent hover:bg-surface cursor-pointer"
+                  >
+                    <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+                <div className="p-3 rounded-md bg-surface-subtle/80 border border-border flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <span className="text-[11px] text-text-muted block">PIN Akses</span>
+                    <span className="font-mono font-bold text-text mac-tabular">123456</span>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Salin PIN demo siswa"
+                    onClick={() => void handleCopy("PIN Demo Siswa", "123456")}
+                    className="p-1.5 rounded-sm text-text-muted hover:text-accent hover:bg-surface cursor-pointer"
+                  >
+                    <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 pt-1 text-xs">
+                <span className="text-text-muted mac-tabular">Tersedia NIS 2026001 – 2026005</span>
+                <Link
+                  to="/login"
+                  className="inline-flex items-center gap-1 font-semibold text-accent hover:underline"
+                >
+                  Buka Login Siswa
+                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </Link>
+              </div>
+            </div>
+
+            <div className="mac-liquid-glass rounded-xl p-5 sm:p-6 space-y-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-md bg-success-soft text-success flex items-center justify-center shrink-0">
+                    <UserCog className="w-5 h-5" aria-hidden="true" />
+                  </div>
+                  <div>
+                    <h2 className="text-sm font-bold text-text">Akun Demo Admin & Pengawas</h2>
+                    <p className="text-xs text-text-muted">
+                      Kelola bank soal, kartu A4, berita acara & nilai
+                    </p>
+                  </div>
+                </div>
+                <Badge variant="success">RBAC</Badge>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                <div className="p-3 rounded-md bg-surface-subtle/80 border border-border flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <span className="text-[11px] text-text-muted block">Admin (Full)</span>
+                    <span className="font-mono font-bold text-text truncate block">admin@moescbt.local</span>
+                    <span className="font-mono text-[11px] text-text-muted">Sandi: admin123</span>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Salin email admin demo"
+                    onClick={() => void handleCopy("Email Admin Demo", "admin@moescbt.local")}
+                    className="p-1.5 rounded-sm text-text-muted hover:text-accent hover:bg-surface cursor-pointer shrink-0"
+                  >
+                    <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+                <div className="p-3 rounded-md bg-surface-subtle/80 border border-border flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <span className="text-[11px] text-text-muted block">Operator (Pengawas)</span>
+                    <span className="font-mono font-bold text-text truncate block">operator@moescbt.local</span>
+                    <span className="font-mono text-[11px] text-text-muted">Sandi: operator123</span>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Salin email operator demo"
+                    onClick={() => void handleCopy("Email Operator Demo", "operator@moescbt.local")}
+                    className="p-1.5 rounded-sm text-text-muted hover:text-accent hover:bg-surface cursor-pointer shrink-0"
+                  >
+                    <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 pt-1 text-xs">
+                <span className="text-text-muted">Token ujian aktif: MOES26</span>
+                <Link
+                  to="/admin-login"
+                  className="inline-flex items-center gap-1 font-semibold text-accent hover:underline"
+                >
+                  Buka Login Staf
+                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </Link>
+              </div>
+            </div>
+          </section>
+        )}
+
         {/* Highlights */}
         <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="mac-window p-5 space-y-2">
@@ -165,6 +317,57 @@ export function LandingPage() {
             </p>
           </div>
         </section>
+
+        {/* Public Distribution CTA (Demo Mode Only) */}
+        {isDemoMode && (
+          <section className="mac-liquid-glass rounded-xl p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+            <div className="space-y-2 max-w-xl">
+              <Badge variant="success" dot>100% Gratis & Open Source • MoesTech®</Badge>
+              <h2 className="text-lg sm:text-xl font-bold text-text">
+                Berminat Memasang Moes CBT di Sekolah Anda?
+              </h2>
+              <p className="text-xs sm:text-sm text-text-muted leading-relaxed">
+                Unduh arsip kode sumber lengkap (React 19 + Supabase), baca panduan instalasi di GitHub, atau kembali ke halaman produk MoesTech®.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <a
+                href="https://github.com/moesstudio/moes-cbt/archive/refs/heads/main.zip"
+                download="moes-cbt-main.zip"
+                className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-md text-sm font-semibold bg-accent text-on-accent hover:bg-accent-hover shadow-card transition"
+              >
+                <Download className="w-4 h-4" aria-hidden="true" />
+                <span>Download Aplikasi (.zip)</span>
+              </a>
+              <a
+                href="https://github.com/moesstudio/moes-cbt"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-md text-sm font-semibold bg-surface text-text border border-border hover:bg-surface-subtle shadow-card transition"
+              >
+                <ExternalLink className="w-4 h-4" aria-hidden="true" />
+                <span>Panduan & GitHub</span>
+              </a>
+              <a
+                href="https://moestech.my.id/#work/moes-cbt"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-md text-sm font-semibold bg-surface text-text border border-border hover:bg-surface-subtle shadow-card transition"
+              >
+                <Globe className="w-4 h-4" aria-hidden="true" />
+                <span>Halaman MoesTech®</span>
+              </a>
+              <Button
+                variant="ghost"
+                size="md"
+                onClick={() => void handleResetDemo()}
+                icon={<RotateCcw className="w-4 h-4" />}
+              >
+                Reset Demo
+              </Button>
+            </div>
+          </section>
+        )}
       </main>
     </div>
   );
