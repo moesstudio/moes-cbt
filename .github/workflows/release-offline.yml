@@ -22,12 +22,12 @@ jobs:
             platform: windows
             asset_name: MoesCBT-Offline-Windows-x64.exe
           - label: macOS Apple Silicon (arm64)
-            os: macos-14
+            os: macos-latest
             target: aarch64-apple-darwin
             platform: macos
             asset_name: MoesCBT-Offline-macOS-arm64.dmg
           - label: macOS Intel (x64)
-            os: macos-14
+            os: macos-latest
             target: x86_64-apple-darwin
             platform: macos
             asset_name: MoesCBT-Offline-macOS-x86_64.dmg
