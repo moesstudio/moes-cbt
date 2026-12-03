@@ -614,10 +614,16 @@ export function ExamRoomPage() {
 
       {/* Sticky macOS Exam Toolbar */}
       <header className="mac-toolbar sticky top-0 z-30 px-3 sm:px-6 flex items-center justify-between gap-2">
-        <div className="min-w-0 flex-1">
-          <h1 className="text-xs sm:text-sm font-bold text-text truncate">
-            {payload?.exam.title}
-          </h1>
+        <div className="min-w-0 flex-1 flex items-center gap-2.5">
+          <img
+            src={settings?.school_logo_url || "/moes-cbt-icon.png"}
+            alt="Logo Moes CBT"
+            className="w-7 h-7 rounded-sm object-cover border border-border shrink-0 hidden sm:block"
+          />
+          <div className="min-w-0 flex-1">
+            <h1 className="text-xs sm:text-sm font-bold text-text truncate">
+              {payload?.exam.title}
+            </h1>
           <div className="flex items-center gap-2 text-[11px] text-text-muted">
             <span className="truncate">{studentSession?.full_name}</span>
             <span>•</span>
@@ -647,6 +653,7 @@ export function ExamRoomPage() {
                 </>
               )}
             </span>
+          </div>
           </div>
         </div>
 

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, Mail, UserCog } from "lucide-react";
+import { ArrowLeft, Mail } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import { cbtService } from "../services/cbtService";
 import { AlertBanner, Badge, Button, PasswordInput, TextInput, ThemeToggle } from "../components/ui";
@@ -60,9 +60,11 @@ export function StaffLoginPage() {
 
         <div className="mac-liquid-glass rounded-xl p-6 sm:p-8 space-y-6">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-md bg-surface-subtle border border-border text-text flex items-center justify-center shrink-0">
-              <UserCog className="w-6 h-6" aria-hidden="true" />
-            </div>
+            <img
+              src={settings?.school_logo_url || "/moes-cbt-icon.png"}
+              alt={`Logo ${settings?.school_name ?? "Moes CBT"}`}
+              className="w-11 h-11 rounded-md object-cover border border-border shrink-0"
+            />
             <div className="min-w-0">
               <h1 className="text-lg font-bold text-text truncate">
                 Login Admin & Operator

@@ -44,17 +44,11 @@ export function LandingPage() {
       <div className="sticky top-3 z-30 px-4 sm:px-8">
         <header className="mac-liquid-glass max-w-[1040px] w-full mx-auto rounded-pill px-4 sm:px-5 h-[56px] flex items-center justify-between">
           <div className="flex items-center gap-3 min-w-0">
-            {settings?.school_logo_url ? (
-              <img
-                src={settings.school_logo_url}
-                alt={`Logo ${settings.school_name}`}
-                className="w-8 h-8 rounded-pill object-cover border border-border shrink-0"
-              />
-            ) : (
-              <div className="w-8 h-8 rounded-pill bg-accent text-on-accent flex items-center justify-center shrink-0">
-                <GraduationCap className="w-4 h-4" aria-hidden="true" />
-              </div>
-            )}
+            <img
+              src={settings?.school_logo_url || "/moes-cbt-icon.png"}
+              alt={`Logo ${settings?.school_name ?? "Moes CBT"}`}
+              className="w-8 h-8 rounded-pill object-cover border border-border shrink-0"
+            />
             <div className="min-w-0">
               <p className="text-sm font-bold text-text truncate">
                 {settingsLoading ? "Memuat..." : settings?.school_name ?? "Moes CBT"}

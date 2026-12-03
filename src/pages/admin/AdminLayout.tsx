@@ -79,6 +79,7 @@ export function AdminLayout() {
       subtitle={meta.subtitle}
       brandName={settings?.school_name ?? "Moes CBT"}
       brandSubtitle={isAdmin ? "Panel Admin" : "Panel Pengawas"}
+      brandLogoUrl={settings?.school_logo_url || "/moes-cbt-icon.png"}
       navItems={navItems}
       activeNavId={activeKey}
       onSelectNav={handleSelectNav}

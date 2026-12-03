@@ -104,14 +104,21 @@ export function ReportsPage() {
 
       {/* Printable A4 Sheet */}
       <section className="mac-window p-8 sm:p-10 max-w-3xl mx-auto space-y-6 print:border-none print:shadow-none print:p-0">
-        <div className="text-center pb-4 border-b-2 border-text space-y-1">
-          <h2 className="text-lg font-bold uppercase tracking-wide text-text">
-            BERITA ACARA PELAKSANAAN UJIAN CBT
-          </h2>
-          <p className="text-sm font-semibold text-text">
-            {settings?.school_name ?? "SMA Negeri 1 Nusantara"} — Tahun Ajaran{" "}
-            {settings?.academic_year ?? "2026/2027"}
-          </p>
+        <div className="flex items-center justify-center gap-4 pb-4 border-b-2 border-text">
+          <img
+            src={settings?.school_logo_url || "/moes-cbt-icon.png"}
+            alt={`Logo ${settings?.school_name ?? "Moes CBT"}`}
+            className="w-11 h-11 rounded-md object-cover border border-border shrink-0"
+          />
+          <div className="text-center space-y-1">
+            <h2 className="text-lg font-bold uppercase tracking-wide text-text">
+              BERITA ACARA PELAKSANAAN UJIAN CBT
+            </h2>
+            <p className="text-sm font-semibold text-text">
+              {settings?.school_name ?? "SMA Negeri 1 Nusantara"} — Tahun Ajaran{" "}
+              {settings?.academic_year ?? "2026/2027"}
+            </p>
+          </div>
         </div>
 
         <div className="text-sm leading-relaxed space-y-2 text-text">

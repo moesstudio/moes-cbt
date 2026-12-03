@@ -14,6 +14,7 @@ export interface WindowShellProps {
   subtitle?: string;
   brandName?: string;
   brandSubtitle?: string;
+  brandLogoUrl?: string;
   navItems: SidebarNavItem[];
   activeNavId: string;
   onSelectNav: (id: string) => void;
@@ -27,6 +28,7 @@ export function WindowShell({
   subtitle,
   brandName = "Moes CBT",
   brandSubtitle = "Portal Sekolah",
+  brandLogoUrl = "/moes-cbt-icon.png",
   navItems,
   activeNavId,
   onSelectNav,
@@ -58,7 +60,12 @@ export function WindowShell({
             <span className="w-2.5 h-2.5 rounded-pill bg-warning/75" />
             <span className="w-2.5 h-2.5 rounded-pill bg-success/75" />
           </div>
-          <div className="min-w-0 pl-1">
+          <img
+            src={brandLogoUrl}
+            alt={`Logo ${brandName}`}
+            className="w-7 h-7 rounded-md object-cover border border-border shrink-0"
+          />
+          <div className="min-w-0">
             <p className="text-sm font-bold text-text truncate">{brandName}</p>
             <p className="text-[11px] text-text-muted truncate">{brandSubtitle}</p>
           </div>

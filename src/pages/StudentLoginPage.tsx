@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, GraduationCap, IdCard, ShieldAlert } from "lucide-react";
+import { ArrowLeft, IdCard, ShieldAlert } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import { cbtService } from "../services/cbtService";
 import { checkExamBrowser } from "../utils/browserGuard";
@@ -64,9 +64,11 @@ export function StudentLoginPage() {
 
         <div className="mac-liquid-glass rounded-xl p-6 sm:p-8 space-y-6">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-md bg-accent text-on-accent flex items-center justify-center shrink-0">
-              <GraduationCap className="w-6 h-6" aria-hidden="true" />
-            </div>
+            <img
+              src={settings?.school_logo_url || "/moes-cbt-icon.png"}
+              alt={`Logo ${settings?.school_name ?? "Moes CBT"}`}
+              className="w-11 h-11 rounded-md object-cover border border-border shrink-0"
+            />
             <div className="min-w-0">
               <h1 className="text-lg font-bold text-text truncate">
                 Login Peserta Ujian

@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { ArrowLeft, Cpu, GraduationCap, Lock, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Cpu, Lock, ShieldCheck } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import { Badge, ThemeToggle } from "../components/ui";
 
@@ -22,13 +22,15 @@ export function AboutPage() {
 
         <div className="mac-window p-6 sm:p-8 space-y-6">
           <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-md bg-accent text-on-accent flex items-center justify-center shrink-0">
-              <GraduationCap className="w-6 h-6" aria-hidden="true" />
-            </div>
+            <img
+              src="/moes-cbt-icon.png"
+              alt="Logo Moes CBT"
+              className="w-12 h-12 rounded-lg object-cover border border-border shrink-0"
+            />
             <div>
               <Badge variant="accent">Tentang Moes CBT</Badge>
               <h1 className="text-xl sm:text-2xl font-bold text-text mt-1">
-                {settings?.school_name ?? "Moes CBT"} — Versi 1.0
+                {settings?.school_name ?? "Moes CBT"} — Versi 1.1
               </h1>
             </div>
           </div>
@@ -62,7 +64,7 @@ export function AboutPage() {
           </div>
 
           <div className="pt-4 border-t border-border flex flex-wrap items-center justify-between gap-2 text-xs text-text-muted">
-            <span>© 2026 Ujang Mustamar • Moes CBT v1.0</span>
+            <span>© 2026 Ujang Mustamar • Moes CBT v1.1</span>
             <span>Lisensi MIT</span>
           </div>
         </div>

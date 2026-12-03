@@ -189,13 +189,20 @@ export function CardsPage() {
               className="mac-window p-4 border border-border space-y-3 break-inside-avoid print:rounded-none print:shadow-none"
             >
               <div className="pb-2 border-b border-border flex items-center justify-between gap-2">
-                <div>
-                  <p className="text-xs font-bold uppercase text-text">
-                    {settings?.school_name ?? "Moes CBT"}
-                  </p>
-                  <p className="text-[11px] text-text-muted">
-                    Kartu Peserta Ujian • TA {settings?.academic_year ?? "2026/2027"}
-                  </p>
+                <div className="flex items-center gap-2 min-w-0">
+                  <img
+                    src={settings?.school_logo_url || "/moes-cbt-icon.png"}
+                    alt={`Logo ${settings?.school_name ?? "Moes CBT"}`}
+                    className="w-7 h-7 rounded-sm object-cover border border-border shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold uppercase text-text truncate">
+                      {settings?.school_name ?? "Moes CBT"}
+                    </p>
+                    <p className="text-[11px] text-text-muted truncate">
+                      Kartu Peserta Ujian • TA {settings?.academic_year ?? "2026/2027"}
+                    </p>
+                  </div>
                 </div>
                 <span className="text-[11px] font-semibold px-2 py-0.5 rounded-sm bg-surface-subtle border border-border">
                   {c.exam_room || "Umum"}

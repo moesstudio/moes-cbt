@@ -77,22 +77,57 @@ jobs:
           cp "server/target/${{ matrix.target }}/release/moes-cbt-server" staging/moes-cbt-server
           chmod +x staging/moes-cbt-server
 
-          cat <<'EOF' > staging/Jalankan-Moes-CBT.command
-          #!/bin/bash
-          DIR="$(cd "$(dirname "$0")" && pwd)"
-          cd "$DIR"
-          exec "$DIR/moes-cbt-server" --data-dir "$HOME/MoesCBT-Data"
+          APP_DIR="staging/Moes CBT Offline.app"
+          mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
+          cp "server/target/${{ matrix.target }}/release/moes-cbt-server" "$APP_DIR/Contents/Resources/moes-cbt-server"
+          chmod +x "$APP_DIR/Contents/Resources/moes-cbt-server"
+          cp "server/assets/moes-cbt.icns" "$APP_DIR/Contents/Resources/AppIcon.icns"
+
+          cat <<'EOF' > "$APP_DIR/Contents/Info.plist"
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleName</key>
+            <string>Moes CBT Offline</string>
+            <key>CFBundleDisplayName</key>
+            <string>Moes CBT Offline</string>
+            <key>CFBundleIdentifier</key>
+            <string>id.my.moestech.cbt.offline</string>
+            <key>CFBundleVersion</key>
+            <string>1.1.1</string>
+            <key>CFBundleShortVersionString</key>
+            <string>1.1.1</string>
+            <key>CFBundlePackageType</key>
+            <string>APPL</string>
+            <key>CFBundleExecutable</key>
+            <string>MoesCBT</string>
+            <key>CFBundleIconFile</key>
+            <string>AppIcon</string>
+            <key>NSHighResolutionCapable</key>
+            <true/>
+          </dict>
+          </plist>
           EOF
-          chmod +x staging/Jalankan-Moes-CBT.command
+
+          cat <<'EOF' > "$APP_DIR/Contents/MacOS/MoesCBT"
+          #!/bin/bash
+          RES_DIR="$(cd "$(dirname "$0")/../Resources" && pwd)"
+          osascript -e "tell application \"Terminal\"
+            activate
+            do script \"'$RES_DIR/moes-cbt-server' --data-dir '$HOME/MoesCBT-Data'\"
+          end tell"
+          EOF
+          chmod +x "$APP_DIR/Contents/MacOS/MoesCBT"
 
           cat <<'EOF' > staging/Cara-Pakai.txt
           MOES CBT — SERVER OFFLINE LAN SEKOLAH
 
-          1. Salin folder ini ke Desktop atau Applications (jangan jalankan langsung dari dalam .dmg jika ingin menyimpan data).
-          2. Klik dua kali "Jalankan-Moes-CBT.command" (atau klik kanan -> Open jika muncul peringatan Gatekeeper pertama kali).
-          3. Browser akan terbuka otomatis ke http://localhost:8080 dan alamat IP LAN akan tampil di terminal untuk siswa.
+          1. Seret "Moes CBT Offline.app" ke folder Applications atau Desktop.
+          2. Klik dua kali "Moes CBT Offline.app" (jika muncul peringatan Gatekeeper pertama kali: klik kanan -> Open).
+          3. Terminal akan membuka server & browser otomatis ke http://localhost:8080 serta menampilkan alamat IP LAN untuk siswa.
           4. Login Admin default: admin@moescbt.local / admin123 (segera ganti setelah login!).
-          5. Database tersimpan otomatis di ~/MoesCBT-Data/moes-cbt.db (atau folder moes-cbt-data di sebelah executable).
+          5. Database tersimpan otomatis di ~/MoesCBT-Data/moes-cbt.db.
           EOF
 
           hdiutil create -volname "Moes CBT Offline" -srcfolder staging -ov -format UDZO "release-assets/${{ matrix.asset_name }}"
@@ -102,6 +137,7 @@ jobs:
         run: |
           mkdir -p staging release-assets
           cp "server/target/${{ matrix.target }}/release/moes-cbt-server" staging/moes-cbt-server
+          cp "server/assets/moes-cbt-icon.png" staging/moes-cbt-icon.png
           chmod +x staging/moes-cbt-server
 
           cat <<'EOF' > staging/Cara-Pakai.txt

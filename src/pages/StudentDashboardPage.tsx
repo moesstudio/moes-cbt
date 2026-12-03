@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 import {
   BookOpen,
   Clock,
-  GraduationCap,
   KeyRound,
   LogOut,
   Play,
@@ -104,9 +103,11 @@ export function StudentDashboardPage() {
     <div className="min-h-screen bg-bg text-text flex flex-col">
       <header className="mac-toolbar sticky top-0 z-30 px-4 sm:px-8 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-8 h-8 rounded-sm bg-accent text-on-accent flex items-center justify-center shrink-0">
-            <GraduationCap className="w-4 h-4" aria-hidden="true" />
-          </div>
+          <img
+            src={settings?.school_logo_url || "/moes-cbt-icon.png"}
+            alt={`Logo ${settings?.school_name ?? "Moes CBT"}`}
+            className="w-8 h-8 rounded-sm object-cover border border-border shrink-0"
+          />
           <div className="min-w-0">
             <p className="text-sm font-bold text-text truncate">
               {settings?.school_name ?? "Moes CBT"}
