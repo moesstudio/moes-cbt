@@ -23,6 +23,9 @@ export function StudentLoginPage() {
   }, [studentSession, navigate]);
 
   const browserCheck = checkExamBrowser(settings);
+  const isExamBrowserApp =
+    typeof navigator !== "undefined" &&
+    navigator.userAgent.includes("MoesCBT-ExamBrowser");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -49,13 +52,17 @@ export function StudentLoginPage() {
     <div className="min-h-screen mac-ambient-bg text-text flex flex-col justify-center p-4 sm:p-6">
       <div className="max-w-md w-full mx-auto space-y-4">
         <div className="flex items-center justify-between">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-text-muted hover:text-text transition"
-          >
-            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-            Beranda Sekolah
-          </Link>
+          {isExamBrowserApp ? (
+            <span />
+          ) : (
+            <Link
+              to="/"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-text-muted hover:text-text transition"
+            >
+              <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+              Beranda Sekolah
+            </Link>
+          )}
           <div className="flex items-center gap-2">
             <Badge variant="neutral">Portal Siswa</Badge>
             <ThemeToggle />

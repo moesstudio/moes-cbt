@@ -17,6 +17,7 @@ import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -27,6 +28,7 @@ class ExamActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityExamBinding
     private lateinit var serverUrl: String
+    private lateinit var studentPortalUrl: String
     private lateinit var serverHost: String
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -46,6 +48,7 @@ class ExamActivity : AppCompatActivity() {
         val rawUrl = intent.getStringExtra(EXTRA_SERVER_URL).orEmpty()
         serverUrl = ServerUrlUtils.normalizeServerUrl(rawUrl)
             ?: getString(R.string.default_cloud_url)
+        studentPortalUrl = ServerUrlUtils.buildStudentPortalUrl(serverUrl)
         serverHost = ServerUrlUtils.extractHost(serverUrl)
         val label = intent.getStringExtra(EXTRA_SERVER_LABEL)
             ?.takeIf { it.isNotBlank() }
@@ -53,21 +56,43 @@ class ExamActivity : AppCompatActivity() {
 
         binding.txtExamHost.text = "Moes CBT · $label"
 
-        applyImmersiveUi()
+        applyEdgeToEdgeAndInsets()
         configureWebView()
         setupControls()
         setupBackNavigation()
 
-        binding.examWebView.loadUrl(serverUrl)
+        binding.examWebView.loadUrl(studentPortalUrl)
         tryStartScreenPinning(silent = true)
     }
 
-    private fun applyImmersiveUi() {
-        WindowCompat.setDecorFitsSystemWindows(window, true)
+    private fun applyEdgeToEdgeAndInsets() {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         val controller = WindowInsetsControllerCompat(window, binding.root)
+        controller.isAppearanceLightStatusBars = false
         controller.systemBarsBehavior =
             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         controller.hide(WindowInsetsCompat.Type.navigationBars())
+
+        val baseTop = binding.topExamBar.paddingTop
+        val baseLeft = binding.topExamBar.paddingLeft
+        val baseRight = binding.topExamBar.paddingRight
+        val baseBottom = binding.topExamBar.paddingBottom
+
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { rootView, insets ->
+            val topBars = insets.getInsets(
+                WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            val navBars = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
+            binding.topExamBar.setPadding(
+                baseLeft + topBars.left,
+                baseTop + topBars.top,
+                baseRight + topBars.right,
+                baseBottom
+            )
+            rootView.setPadding(0, 0, 0, navBars.bottom)
+            insets
+        }
+        ViewCompat.requestApplyInsets(binding.root)
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -155,7 +180,7 @@ class ExamActivity : AppCompatActivity() {
 
         binding.btnErrorRetry.setOnClickListener {
             binding.layoutErrorOverlay.visibility = View.GONE
-            binding.examWebView.loadUrl(serverUrl)
+            binding.examWebView.loadUrl(studentPortalUrl)
         }
 
         binding.btnErrorChangeServer.setOnClickListener {

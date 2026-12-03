@@ -9,11 +9,14 @@
     <LinearLayout
         android:id="@+id/topExamBar"
         android:layout_width="match_parent"
-        android:layout_height="44dp"
+        android:layout_height="wrap_content"
+        android:minHeight="52dp"
         android:background="@color/navy_dark"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="12dp">
+        android:paddingHorizontal="12dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp">
 
         <TextView
             android:id="@+id/txtExamHost"
@@ -22,7 +25,7 @@
             android:layout_weight="1"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="Moes CBT · Mode Ujian"
+            android:text="Moes CBT · Portal Siswa"
             android:textColor="#E2E8F0"
             android:textSize="12sp"
             android:textStyle="bold" />
@@ -31,26 +34,38 @@
             android:id="@+id/btnExamPin"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="10dp"
+            android:layout_marginEnd="8dp"
             android:background="@color/navy_primary"
-            android:paddingHorizontal="8dp"
-            android:paddingVertical="4dp"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackground"
+            android:gravity="center"
+            android:minHeight="40dp"
+            android:minWidth="56dp"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="8dp"
             android:text="Kunci Layar"
             android:textColor="#5EEAD4"
-            android:textSize="11sp"
+            android:textSize="12sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/btnExamReload"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="10dp"
+            android:layout_marginEnd="8dp"
             android:background="@color/navy_primary"
-            android:paddingHorizontal="8dp"
-            android:paddingVertical="4dp"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackground"
+            android:gravity="center"
+            android:minHeight="40dp"
+            android:minWidth="56dp"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="8dp"
             android:text="Muat Ulang"
             android:textColor="#FFFFFF"
-            android:textSize="11sp"
+            android:textSize="12sp"
             android:textStyle="bold" />
 
         <TextView
@@ -58,11 +73,17 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:background="@color/danger"
-            android:paddingHorizontal="8dp"
-            android:paddingVertical="4dp"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackground"
+            android:gravity="center"
+            android:minHeight="40dp"
+            android:minWidth="64dp"
+            android:paddingHorizontal="14dp"
+            android:paddingVertical="8dp"
             android:text="Keluar"
             android:textColor="#FFFFFF"
-            android:textSize="11sp"
+            android:textSize="12sp"
             android:textStyle="bold" />
     </LinearLayout>
 

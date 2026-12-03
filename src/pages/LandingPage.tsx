@@ -78,13 +78,15 @@ export function LandingPage() {
               <Info className="w-3.5 h-3.5" aria-hidden="true" />
               <span className="hidden sm:inline">Tentang</span>
             </Link>
-            <Link
-              to="/design"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-pill text-xs font-medium text-text-muted hover:text-text hover:bg-surface-subtle/80 transition"
-            >
-              <Palette className="w-3.5 h-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">Design System</span>
-            </Link>
+            {isDemoMode && (
+              <Link
+                to="/design"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-pill text-xs font-medium text-text-muted hover:text-text hover:bg-surface-subtle/80 transition"
+              >
+                <Palette className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Design System</span>
+              </Link>
+            )}
             <ThemeToggle />
           </nav>
         </header>

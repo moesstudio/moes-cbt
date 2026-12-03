@@ -41,4 +41,20 @@ class ServerUrlUtilsTest {
         assertFalse(ServerUrlUtils.isAllowedExamNavigation("https://www.google.com/search?q=jawaban", "192.168.1.10"))
         assertFalse(ServerUrlUtils.isAllowedExamNavigation("intent://scan", "192.168.1.10"))
     }
+
+    @Test
+    fun buildsDirectStudentPortalUrl() {
+        assertEquals(
+            "http://192.168.1.10:8080/#/login",
+            ServerUrlUtils.buildStudentPortalUrl("http://192.168.1.10:8080/")
+        )
+        assertEquals(
+            "https://ujian.moestech.my.id/#/login",
+            ServerUrlUtils.buildStudentPortalUrl("https://ujian.moestech.my.id")
+        )
+        assertEquals(
+            "https://ujian.moestech.my.id/#/student",
+            ServerUrlUtils.buildStudentPortalUrl("https://ujian.moestech.my.id/#/student")
+        )
+    }
 }

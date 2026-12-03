@@ -87,4 +87,10 @@ object ServerUrlUtils {
         if (targetHost.isEmpty() || serverHost.isBlank()) return false
         return targetHost.equals(serverHost, ignoreCase = true)
     }
+
+    fun buildStudentPortalUrl(baseUrl: String): String {
+        val clean = baseUrl.trim().trimEnd('/')
+        if (clean.contains("#/")) return clean
+        return "$clean/#/login"
+    }
 }

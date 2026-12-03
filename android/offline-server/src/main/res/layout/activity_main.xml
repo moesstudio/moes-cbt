@@ -98,6 +98,14 @@
                     android:textColor="#FFFFFF"
                     android:textSize="15sp" />
 
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switchAutoOpenAdmin"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:checked="true"
+                    android:text="Langsung buka Portal Admin saat server aktif" />
+
                 <TextView
                     android:id="@+id/txtServerError"
                     android:layout_width="match_parent"
@@ -362,7 +370,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
             android:gravity="center"
-            android:text="Moes CBT Server Mini v1.2.0 · Engine Rust Axum + SQLite"
+            android:text="Moes CBT Server Mini v1.2.1 · Engine Rust Axum + SQLite"
             android:textColor="@color/text_secondary"
             android:textSize="12sp" />
     </LinearLayout>

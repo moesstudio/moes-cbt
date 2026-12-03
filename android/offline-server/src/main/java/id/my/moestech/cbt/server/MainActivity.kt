@@ -15,6 +15,10 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -31,6 +35,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private var batteryPromptShownThisSession = false
+    private var pendingAutoOpenAdmin = false
     private var lastRenderedQrUrl: String? = null
 
     private val notificationPermissionLauncher =
@@ -71,8 +76,27 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = false
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+
+        val baseLeft = binding.root.paddingLeft
+        val baseTop = binding.root.paddingTop
+        val baseRight = binding.root.paddingRight
+        val baseBottom = binding.root.paddingBottom
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            view.setPadding(
+                baseLeft + bars.left,
+                baseTop + bars.top,
+                baseRight + bars.right,
+                baseBottom + bars.bottom
+            )
+            insets
+        }
 
         val dbPath = File(File(filesDir, "moes-cbt-data"), "moes-cbt.db").absolutePath
         binding.txtDbPath.text = "Lokasi data: $dbPath"
@@ -122,12 +146,7 @@ class MainActivity : AppCompatActivity() {
 
         binding.btnOpenAdmin.setOnClickListener {
             val port = ServerStateHolder.state.value.port
-            val adminUrl = "http://127.0.0.1:$port/#/admin-login"
-            runCatching {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(adminUrl)))
-            }.onFailure {
-                Toast.makeText(this, "Buka $adminUrl di browser.", Toast.LENGTH_LONG).show()
-            }
+            startActivity(AdminWebViewActivity.createIntent(this, port))
         }
 
         binding.btnRequestBatteryExempt.setOnClickListener {
@@ -176,15 +195,18 @@ class MainActivity : AppCompatActivity() {
                     "Agar server ujian di HP ${oem.displayBrand} tidak dimatikan oleh Doze Mode saat layar mati, izinkan Moes CBT Server Mini berjalan tanpa pembatasan baterai."
                 )
                 .setPositiveButton("Izinkan Sekarang") { _, _ ->
+                    pendingAutoOpenAdmin = binding.switchAutoOpenAdmin.isChecked
                     batterySettingsLauncher.launch(BatteryGuardHelper.buildIgnoreBatteryOptimizationIntent(this))
                     ServerForegroundService.start(this)
                 }
                 .setNegativeButton("Jalankan Langsung") { _, _ ->
+                    pendingAutoOpenAdmin = binding.switchAutoOpenAdmin.isChecked
                     ServerForegroundService.start(this)
                 }
                 .show()
             return
         }
+        pendingAutoOpenAdmin = binding.switchAutoOpenAdmin.isChecked
         ServerForegroundService.start(this)
     }
 
@@ -228,6 +250,13 @@ class MainActivity : AppCompatActivity() {
                 lastRenderedQrUrl = activeUrl
                 QrCodeGenerator.generate(activeUrl, 512)?.let { bmp ->
                     binding.imgServerQr.setImageBitmap(bmp)
+                }
+            }
+
+            if (pendingAutoOpenAdmin) {
+                pendingAutoOpenAdmin = false
+                if (binding.switchAutoOpenAdmin.isChecked) {
+                    startActivity(AdminWebViewActivity.createIntent(this, state.port))
                 }
             }
         } else {

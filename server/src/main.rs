@@ -137,10 +137,10 @@ async fn main() {
     println!("============================================================");
 
     if !args.no_open {
-        let url_clone = local_url.clone();
+        let admin_url = format!("{local_url}/#/admin-login");
         tokio::spawn(async move {
             tokio::time::sleep(std::time::Duration::from_millis(350)).await;
-            open_browser(&url_clone);
+            open_browser(&admin_url);
         });
     }
 
