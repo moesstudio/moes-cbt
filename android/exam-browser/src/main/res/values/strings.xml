@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Moes CBT Exam Browser</string>
+    <string name="default_demo_url">https://cbt.moestech.my.id</string>
+    <string name="default_cloud_url">https://ujian.moestech.my.id</string>
+</resources>

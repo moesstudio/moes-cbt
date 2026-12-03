@@ -10,3 +10,11 @@ test-results/
 *.tsbuildinfo
 server/target/
 moes-cbt-data/
+android/local.properties
+android/.gradle/
+android/**/build/
+android/offline-server/src/main/jniLibs/
+*.apk
+*.aab
+*.keystore
+*.jks

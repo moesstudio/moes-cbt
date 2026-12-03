@@ -97,10 +97,22 @@ async fn get_config_json() -> Response {
 }
 
 async fn get_server_info(State(state): State<AppState>) -> Json<Value> {
+    let school_name = state
+        .db
+        .lock()
+        .ok()
+        .and_then(|conn| load_school_settings(&conn).ok())
+        .map(|s| s.school_name)
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| "Moes CBT Server".to_string());
+
     Json(json!({
         "mode": "local-server",
         "port": state.port,
-        "lan_urls": state.lan_urls
+        "lan_urls": state.lan_urls,
+        "school_name": school_name,
+        "version": env!("CARGO_PKG_VERSION"),
+        "platform": crate::discovery::current_platform()
     }))
 }
 

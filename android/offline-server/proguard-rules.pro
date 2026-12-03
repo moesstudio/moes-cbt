@@ -1,0 +1,2 @@
+-keep class id.my.moestech.cbt.server.RustServerBridge { *; }
+-dontwarn com.google.zxing.**

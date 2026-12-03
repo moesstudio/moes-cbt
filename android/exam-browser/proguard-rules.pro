@@ -1,0 +1,2 @@
+-keep class id.my.moestech.cbt.exambrowser.** { *; }
+-dontwarn com.google.zxing.**
