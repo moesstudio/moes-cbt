@@ -10,35 +10,9 @@ permissions:
   contents: write
 
 jobs:
-  build-offline:
-    name: Build ${{ matrix.label }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - label: Windows x64
-            os: windows-latest
-            target: x86_64-pc-windows-msvc
-            platform: windows
-            asset_name: MoesCBT-Offline-Windows-x64.exe
-          - label: macOS Apple Silicon (arm64)
-            os: macos-latest
-            target: aarch64-apple-darwin
-            platform: macos
-            asset_name: MoesCBT-Offline-macOS-arm64.dmg
-          - label: macOS Intel (x64)
-            os: macos-latest
-            target: x86_64-apple-darwin
-            platform: macos
-            asset_name: MoesCBT-Offline-macOS-x86_64.dmg
-          - label: Linux x64
-            os: ubuntu-latest
-            target: x86_64-unknown-linux-gnu
-            platform: linux
-            asset_name: MoesCBT-Offline-Linux-x86_64.tar.gz
-
-    runs-on: ${{ matrix.os }}
-
+  build-macos:
+    name: Build macOS (arm64 + x64)
+    runs-on: macos-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -54,36 +28,38 @@ jobs:
           npm ci
           npm run build
 
-      - name: Setup Rust toolchain
+      - name: Setup Rust toolchain (arm64 + x86_64)
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.target }}
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
 
-      - name: Build Rust Offline Server
+      - name: Build Rust Offline Server (Apple Silicon + Intel)
         working-directory: server
-        run: cargo build --release --target ${{ matrix.target }}
-
-      - name: Package Windows executable
-        if: matrix.platform == 'windows'
-        shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path release-assets | Out-Null
-          Copy-Item "server/target/${{ matrix.target }}/release/moes-cbt-server.exe" "release-assets/${{ matrix.asset_name }}"
+          cargo build --release --target aarch64-apple-darwin
+          cargo build --release --target x86_64-apple-darwin
 
-      - name: Package macOS DMG
-        if: matrix.platform == 'macos'
+      - name: Package macOS DMGs with official icons
         run: |
-          mkdir -p staging release-assets
-          cp "server/target/${{ matrix.target }}/release/moes-cbt-server" staging/moes-cbt-server
-          chmod +x staging/moes-cbt-server
+          mkdir -p release-assets
 
-          APP_DIR="staging/Moes CBT Offline.app"
-          mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
-          cp "server/target/${{ matrix.target }}/release/moes-cbt-server" "$APP_DIR/Contents/Resources/moes-cbt-server"
-          chmod +x "$APP_DIR/Contents/Resources/moes-cbt-server"
-          cp "server/assets/moes-cbt.icns" "$APP_DIR/Contents/Resources/AppIcon.icns"
+          package_dmg() {
+            local target="$1"
+            local asset_name="$2"
+            local stage="staging-${target}"
+            rm -rf "$stage"
+            mkdir -p "$stage"
 
-          cat <<'EOF' > "$APP_DIR/Contents/Info.plist"
+            cp "server/target/${target}/release/moes-cbt-server" "${stage}/moes-cbt-server"
+            chmod +x "${stage}/moes-cbt-server"
+
+            local app_dir="${stage}/Moes CBT Offline.app"
+            mkdir -p "${app_dir}/Contents/MacOS" "${app_dir}/Contents/Resources"
+            cp "server/target/${target}/release/moes-cbt-server" "${app_dir}/Contents/Resources/moes-cbt-server"
+            chmod +x "${app_dir}/Contents/Resources/moes-cbt-server"
+            cp "server/assets/moes-cbt.icns" "${app_dir}/Contents/Resources/AppIcon.icns"
+
+            cat <<'EOF' > "${app_dir}/Contents/Info.plist"
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0">
@@ -110,7 +86,7 @@ jobs:
           </plist>
           EOF
 
-          cat <<'EOF' > "$APP_DIR/Contents/MacOS/MoesCBT"
+            cat <<'EOF' > "${app_dir}/Contents/MacOS/MoesCBT"
           #!/bin/bash
           RES_DIR="$(cd "$(dirname "$0")/../Resources" && pwd)"
           osascript -e "tell application \"Terminal\"
@@ -118,9 +94,9 @@ jobs:
             do script \"'$RES_DIR/moes-cbt-server' --data-dir '$HOME/MoesCBT-Data'\"
           end tell"
           EOF
-          chmod +x "$APP_DIR/Contents/MacOS/MoesCBT"
+            chmod +x "${app_dir}/Contents/MacOS/MoesCBT"
 
-          cat <<'EOF' > staging/Cara-Pakai.txt
+            cat <<'EOF' > "${stage}/Cara-Pakai.txt"
           MOES CBT — SERVER OFFLINE LAN SEKOLAH
 
           1. Seret "Moes CBT Offline.app" ke folder Applications atau Desktop.
@@ -130,13 +106,135 @@ jobs:
           5. Database tersimpan otomatis di ~/MoesCBT-Data/moes-cbt.db.
           EOF
 
-          hdiutil create -volname "Moes CBT Offline" -srcfolder staging -ov -format UDZO "release-assets/${{ matrix.asset_name }}"
+            cp "server/assets/moes-cbt.icns" "${stage}/.VolumeIcon.icns"
+            SetFile -c icnC "${stage}/.VolumeIcon.icns" 2>/dev/null || true
+            SetFile -a C "${stage}" 2>/dev/null || true
+
+            hdiutil create -volname "Moes CBT Offline" -srcfolder "$stage" -ov -format UDZO "release-assets/${asset_name}"
+          }
+
+          package_dmg "aarch64-apple-darwin" "MoesCBT-Offline-macOS-arm64.dmg"
+          package_dmg "x86_64-apple-darwin" "MoesCBT-Offline-macOS-x86_64.dmg"
+
+      - name: Upload macOS artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: offline-macos
+          path: release-assets/*.dmg
+          if-no-files-found: error
+
+  build-windows-x64:
+    name: Build Windows x64
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install frontend dependencies & build dist
+        run: |
+          npm ci
+          npm run build
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Build Rust Offline Server (Windows x64)
+        working-directory: server
+        run: cargo build --release --target x86_64-pc-windows-msvc
+
+      - name: Package Windows x64 executable
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release-assets | Out-Null
+          Copy-Item "server/target/x86_64-pc-windows-msvc/release/moes-cbt-server.exe" "release-assets/MoesCBT-Offline-Windows-x64.exe"
+
+      - name: Upload Windows x64 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: offline-windows-x64
+          path: release-assets/MoesCBT-Offline-Windows-x64.exe
+          if-no-files-found: error
+
+  build-windows-arm64:
+    name: Build Windows ARM64
+    runs-on: windows-11-arm
+    continue-on-error: true
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install frontend dependencies & build dist
+        run: |
+          npm ci
+          npm run build
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-pc-windows-msvc
+
+      - name: Build Rust Offline Server (Windows ARM64)
+        working-directory: server
+        run: cargo build --release --target aarch64-pc-windows-msvc
+
+      - name: Package Windows ARM64 executable
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release-assets | Out-Null
+          Copy-Item "server/target/aarch64-pc-windows-msvc/release/moes-cbt-server.exe" "release-assets/MoesCBT-Offline-Windows-arm64.exe"
+
+      - name: Upload Windows ARM64 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: offline-windows-arm64
+          path: release-assets/MoesCBT-Offline-Windows-arm64.exe
+          if-no-files-found: error
+
+  build-linux:
+    name: Build Linux x64
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install frontend dependencies & build dist
+        run: |
+          npm ci
+          npm run build
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-gnu
+
+      - name: Build Rust Offline Server (Linux x64)
+        working-directory: server
+        run: cargo build --release --target x86_64-unknown-linux-gnu
 
       - name: Package Linux archive
-        if: matrix.platform == 'linux'
         run: |
           mkdir -p staging release-assets
-          cp "server/target/${{ matrix.target }}/release/moes-cbt-server" staging/moes-cbt-server
+          cp "server/target/x86_64-unknown-linux-gnu/release/moes-cbt-server" staging/moes-cbt-server
           cp "server/assets/moes-cbt-icon.png" staging/moes-cbt-icon.png
           chmod +x staging/moes-cbt-server
 
@@ -150,19 +248,19 @@ jobs:
           Login Admin default: admin@moescbt.local / admin123.
           EOF
 
-          tar -czf "release-assets/${{ matrix.asset_name }}" -C staging .
+          tar -czf "release-assets/MoesCBT-Offline-Linux-x86_64.tar.gz" -C staging .
 
-      - name: Upload artifact
+      - name: Upload Linux artifact
         uses: actions/upload-artifact@v4
         with:
-          name: offline-${{ matrix.target }}
-          path: release-assets/${{ matrix.asset_name }}
+          name: offline-linux
+          path: release-assets/MoesCBT-Offline-Linux-x86_64.tar.gz
           if-no-files-found: error
 
   publish-release:
     name: Publish GitHub Release
-    needs: build-offline
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-macos, build-windows-x64, build-windows-arm64, build-linux]
+    if: ${{ always() && startsWith(github.ref, 'refs/tags/v') && needs.build-macos.result == 'success' && needs.build-windows-x64.result == 'success' && needs.build-linux.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - name: Download all artifacts
