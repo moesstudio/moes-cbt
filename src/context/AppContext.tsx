@@ -29,6 +29,7 @@ interface AppContextValue {
   setStaffSession: (session: StaffSession | null) => void;
   showToast: (message: string, variant?: AlertVariant, title?: string) => void;
   isDemoMode: boolean;
+  runtimeSource: string;
   theme: ThemePreference;
   resolvedTheme: ResolvedTheme;
   setTheme: (next: ThemePreference) => void;
@@ -57,6 +58,7 @@ function getSystemDarkPreference(): boolean {
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [bootstrapping, setBootstrapping] = useState(true);
   const [isDemoMode, setIsDemoMode] = useState(true);
+  const [runtimeSource, setRuntimeSource] = useState("demo");
   const [settings, setSettings] = useState<SchoolSettings | null>(null);
   const [settingsLoading, setSettingsLoading] = useState(true);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -177,6 +179,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const info = await initCbtService();
         if (!active) return;
         setIsDemoMode(info.isDemo);
+        setRuntimeSource(info.source);
 
         if (!info.isDemo) {
           const restored = await cbtService.restoreStaffSession();
@@ -209,6 +212,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setStaffSession,
         showToast,
         isDemoMode,
+        runtimeSource,
         theme,
         resolvedTheme,
         setTheme,

@@ -21,6 +21,7 @@ import type {
 } from "../types/cbt";
 import type { ImportedStudentRow } from "../utils/importers";
 import { blobToDataUrl } from "../utils/media";
+import { createLocalServerDataService } from "./localServerDataService";
 import { loadRuntimeConfig } from "./runtimeConfig";
 import { createSupabaseDataService } from "./supabaseDataService";
 
@@ -1739,6 +1740,10 @@ let activeService: CbtDataService = demoDataService;
 
 export async function initCbtService(): Promise<{ isDemo: boolean; source: string }> {
   const cfg = await loadRuntimeConfig();
+  if (cfg.source === "local-server") {
+    activeService = createLocalServerDataService(cfg.apiBaseUrl);
+    return { isDemo: false, source: cfg.source };
+  }
   if (cfg.source !== "demo" && cfg.supabaseUrl && cfg.supabaseAnonKey) {
     activeService = createSupabaseDataService(cfg.supabaseUrl, cfg.supabaseAnonKey);
     return { isDemo: false, source: cfg.source };

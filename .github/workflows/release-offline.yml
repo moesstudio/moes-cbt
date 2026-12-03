@@ -1,0 +1,142 @@
+name: Build Offline LAN Releases
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-offline:
+    name: Build ${{ matrix.label }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Windows x64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            platform: windows
+            asset_name: MoesCBT-Offline-Windows-x64.exe
+          - label: macOS Apple Silicon (arm64)
+            os: macos-14
+            target: aarch64-apple-darwin
+            platform: macos
+            asset_name: MoesCBT-Offline-macOS-arm64.dmg
+          - label: macOS Intel (x64)
+            os: macos-14
+            target: x86_64-apple-darwin
+            platform: macos
+            asset_name: MoesCBT-Offline-macOS-x86_64.dmg
+          - label: Linux x64
+            os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            platform: linux
+            asset_name: MoesCBT-Offline-Linux-x86_64.tar.gz
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install frontend dependencies & build dist
+        run: |
+          npm ci
+          npm run build
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Build Rust Offline Server
+        working-directory: server
+        run: cargo build --release --target ${{ matrix.target }}
+
+      - name: Package Windows executable
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release-assets | Out-Null
+          Copy-Item "server/target/${{ matrix.target }}/release/moes-cbt-server.exe" "release-assets/${{ matrix.asset_name }}"
+
+      - name: Package macOS DMG
+        if: matrix.platform == 'macos'
+        run: |
+          mkdir -p staging release-assets
+          cp "server/target/${{ matrix.target }}/release/moes-cbt-server" staging/moes-cbt-server
+          chmod +x staging/moes-cbt-server
+
+          cat <<'EOF' > staging/Jalankan-Moes-CBT.command
+          #!/bin/bash
+          DIR="$(cd "$(dirname "$0")" && pwd)"
+          cd "$DIR"
+          exec "$DIR/moes-cbt-server" --data-dir "$HOME/MoesCBT-Data"
+          EOF
+          chmod +x staging/Jalankan-Moes-CBT.command
+
+          cat <<'EOF' > staging/Cara-Pakai.txt
+          MOES CBT — SERVER OFFLINE LAN SEKOLAH
+
+          1. Salin folder ini ke Desktop atau Applications (jangan jalankan langsung dari dalam .dmg jika ingin menyimpan data).
+          2. Klik dua kali "Jalankan-Moes-CBT.command" (atau klik kanan -> Open jika muncul peringatan Gatekeeper pertama kali).
+          3. Browser akan terbuka otomatis ke http://localhost:8080 dan alamat IP LAN akan tampil di terminal untuk siswa.
+          4. Login Admin default: admin@moescbt.local / admin123 (segera ganti setelah login!).
+          5. Database tersimpan otomatis di ~/MoesCBT-Data/moes-cbt.db (atau folder moes-cbt-data di sebelah executable).
+          EOF
+
+          hdiutil create -volname "Moes CBT Offline" -srcfolder staging -ov -format UDZO "release-assets/${{ matrix.asset_name }}"
+
+      - name: Package Linux archive
+        if: matrix.platform == 'linux'
+        run: |
+          mkdir -p staging release-assets
+          cp "server/target/${{ matrix.target }}/release/moes-cbt-server" staging/moes-cbt-server
+          chmod +x staging/moes-cbt-server
+
+          cat <<'EOF' > staging/Cara-Pakai.txt
+          MOES CBT — SERVER OFFLINE LAN SEKOLAH (LINUX)
+
+          Jalankan di terminal:
+            ./moes-cbt-server
+
+          Database otomatis dibuat di ./moes-cbt-data/moes-cbt.db.
+          Login Admin default: admin@moescbt.local / admin123.
+          EOF
+
+          tar -czf "release-assets/${{ matrix.asset_name }}" -C staging .
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: offline-${{ matrix.target }}
+          path: release-assets/${{ matrix.asset_name }}
+          if-no-files-found: error
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: build-offline
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: artifacts/*

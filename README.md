@@ -37,6 +37,28 @@ Akun uji coba Mode Demo:
 * `npm run preview` — Pratinjau hasil build produksi secara lokal.
 * `npm run test:e2e` — Menjalankan rangkaian pengujian end-to-end Playwright + audit aksesibilitas Axe WCAG AA.
 
+## Edisi Offline LAN Sekolah (Rust Single-Binary)
+
+Untuk pelaksanaan ujian **100% offline tanpa internet** via Wi-Fi / LAN sekolah, folder `server/` menyediakan server mandiri berbasis **Rust (`axum`) + SQLite (mode WAL)** yang membungkus seluruh antarmuka `dist/` menjadi satu file executable ringan (tanpa perlu Node.js, XAMPP, Docker, atau Supabase).
+
+### Menjalankan Binary Rilis
+1. Unduh paket sesuai sistem operasi (**Windows `.exe`**, **macOS `.dmg`**, atau **Linux `.tar.gz`**) dari halaman *GitHub Releases*.
+2. Jalankan `moes-cbt-server` (di macOS klik dua kali `Jalankan-Moes-CBT.command`). Browser akan terbuka otomatis ke `http://localhost:8080`, dan terminal menampilkan alamat IP LAN (misal `http://192.168.1.10:8080`) untuk diakses perangkat siswa.
+3. Akun awal:
+   * **Admin Utama**: `admin@moescbt.local` / `admin123` (segera ganti setelah login).
+   * **Operator / Pengawas**: `pengawas@moescbt.local` / `pengawas123`.
+4. Untuk backup database sekolah, cukup salin folder `moes-cbt-data/` (berisi `moes-cbt.db` dan `media/`).
+
+### Build Edisi Offline dari Source
+
+```bash
+npm install
+npm run build
+cd server
+cargo build --release
+./target/release/moes-cbt-server
+```
+
 ## License & Copyright
 
 Copyright (c) 2026 **Ujang Mustamar**

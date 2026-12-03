@@ -33,7 +33,7 @@ const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = {
 export function AdminLayout() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { settings, staffSession, setStaffSession, isDemoMode } = useApp();
+  const { settings, staffSession, setStaffSession, isDemoMode, runtimeSource } = useApp();
 
   useEffect(() => {
     if (!staffSession) {
@@ -86,6 +86,8 @@ export function AdminLayout() {
         <div className="flex items-center gap-2">
           {isDemoMode ? (
             <Badge variant="accent">Mode Demo</Badge>
+          ) : runtimeSource === "local-server" ? (
+            <Badge variant="success" dot>Server Offline LAN</Badge>
           ) : (
             <Badge variant="success" dot>Supabase Live</Badge>
           )}
